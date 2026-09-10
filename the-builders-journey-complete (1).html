@@ -1,0 +1,3101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>The Builder's Journey — Ashar Kumar Prashant</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,500&family=Space+Grotesk:wght@300;400;500;600&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+<style>
+  /* ================================================================
+     SHELL — shared chrome + the world-overlay system.
+     Everything else below is each milestone's own CSS, rescoped to
+     its own container so palettes never leak between sections.
+     ================================================================ */
+  *{ margin:0; padding:0; box-sizing:border-box; }
+  html,body{ font-family:'Space Grotesk', ui-sans-serif, sans-serif; overflow-x:hidden; cursor:none; }
+  @media (max-width:900px){ body{ cursor:auto; } }
+  canvas{ display:block; }
+
+  #milestone-label{ position:fixed; top:4vh; left:4vh; z-index:997; font-family:'JetBrains Mono', ui-monospace, monospace; font-size:0.66rem; letter-spacing:0.28em; text-transform:uppercase; color:#c9c6bd; transition:opacity 0.3s ease; pointer-events:none; text-shadow:0 1px 3px rgba(0,0,0,0.5); }
+
+  #world-transition-veil{ position:fixed; inset:0; z-index:1000; background:#000; opacity:0; pointer-events:none; }
+
+  .world-overlay{ position:fixed; inset:0; z-index:850; display:none; }
+
+  #skip-btn{
+    position:fixed; bottom:4vh; right:4vh; z-index:997;
+    padding:10px 18px; border-radius:999px; border:1px solid rgba(20,20,24,0.14);
+    background:rgba(255,255,255,0.55); backdrop-filter:blur(12px);
+    font-family:'JetBrains Mono', ui-monospace, monospace; font-size:0.65rem; letter-spacing:0.15em; text-transform:uppercase;
+    color:#4a4a52; cursor:pointer; opacity:0; transition:opacity 0.6s ease, background 0.3s ease;
+  }
+  #skip-btn.visible{ opacity:0.75; }
+  #skip-btn:hover{ opacity:1; }
+  @media (max-width:780px){ #skip-btn{ bottom:3vh; right:3vh; padding:8px 14px; } }
+</style>
+<style>
+
+/* ===== Terminal + The Beginning + The Room ===== */
+  /* ================================================================
+     MILESTONE 0 — DESIGN TOKENS
+     The visual system locked in from the Design Bible, Section 10.
+     Darkness is rare and earned (Terminal only, in this milestone).
+     Everything from the Room onward leans warm — this is the pivot
+     away from the old all-dark build.
+     ================================================================ */
+  #scene-spine-quiet{
+    /* -- darkness, used sparingly -- */
+    --void: #000000;                    /* Terminal only */
+    --charcoal-warm: #1b1712;           /* the Room's base — warm dark, not black */
+    --charcoal-warm-deep: #0f0c09;
+
+    /* -- the "self" color: cool, used only in Terminal + narrative accents -- */
+    --blue-cool: #6c8ce0;
+    --blue-cool-soft: rgba(108,140,224,0.32);
+
+    /* -- the "world/possibility" color: violet, the one cool accent inside warm spaces -- */
+    --violet: #8b6fd9;
+    --violet-soft: rgba(139,111,217,0.3);
+
+    /* -- the "human" color: warm amber, every practical light source -- */
+    --amber: #e8a855;
+    --amber-soft: rgba(232,168,85,0.38);
+
+    /* -- text -- */
+    --text-warm: #f2ece0;               /* light warm text, on dark warm grounds */
+    --text-warm-dim: #b8ab98;
+    --text-cool: #e8ecfb;               /* used only in the Terminal, on black */
+
+    /* -- typography: two voices, per the Design Bible -- */
+    --sans: 'Space Grotesk', ui-sans-serif, sans-serif;   /* the system speaking */
+    --serif: 'Fraunces', ui-serif, serif;                  /* the person speaking */
+    --mono: 'JetBrains Mono', ui-monospace, monospace;     /* diegetic code only — Terminal */
+
+    --panel-warm: rgba(242,236,224,0.06);
+    --panel-warm-border: rgba(242,236,224,0.12);
+  }
+  *{ margin:0; padding:0; box-sizing:border-box; }
+  html,body{ background: var(--void); color: var(--text-warm); font-family: var(--sans); overflow-x:hidden; cursor:none; }
+  @media (max-width:780px){ body{ cursor:auto; } }
+  canvas{ display:block; }
+
+  #cursor-glow{
+    position:fixed; width:220px; height:220px; border-radius:50%; pointer-events:none; z-index:999;
+    background:radial-gradient(circle, var(--amber-soft) 0%, transparent 70%); mix-blend-mode:screen;
+    transform:translate(-50%,-50%); opacity:0; transition:opacity 0.4s ease, background 1.5s ease; filter:blur(6px);
+  }
+  #mute-btn{
+    position:fixed; top:4vh; right:4vh; z-index:998; width:42px; height:42px; border-radius:50%;
+    border:1px solid var(--panel-warm-border); background:var(--panel-warm); backdrop-filter:blur(12px);
+    display:flex; align-items:center; justify-content:center; cursor:pointer;
+  }
+  #mute-btn svg{ width:17px; height:17px; stroke: var(--text-warm); }
+  #milestone-label{
+    position:fixed; top:4vh; left:4vh; z-index:998; font-family: var(--mono); font-size:0.66rem;
+    letter-spacing:0.28em; text-transform:uppercase; color: var(--text-warm-dim); opacity:0.8;
+  }
+
+  .scene-tall{ position:relative; z-index:0; }
+  .scene-sticky{ position:sticky; top:0; height:100vh; width:100%; overflow:hidden; }
+
+  /* ============================================================
+     SCENE 1 — TERMINAL (unchanged: the one deliberate cold-open
+     into darkness, per Design Bible Section 0)
+     ============================================================ */
+  #scene-terminal-wrap{ height:160vh; }
+  #scene-terminal{ background:var(--void); display:flex; align-items:center; justify-content:center; }
+  #t-ambient{
+    position:absolute; inset:0; z-index:1; pointer-events:none; opacity:0;
+    background: radial-gradient(ellipse 60% 40% at 30% 20%, var(--blue-cool-soft), transparent 60%),
+                radial-gradient(ellipse 50% 40% at 75% 80%, var(--violet-soft), transparent 60%);
+    filter: blur(40px);
+  }
+  #t-particles{ position:absolute; inset:0; z-index:1; opacity:0; }
+  #t-inner{ position:relative; z-index:4; width:100%; max-width:760px; text-align:center; padding:0 6vw; }
+  #t-typeline{ font-family: var(--serif); font-weight:300; font-size:clamp(1.15rem,2.6vw,1.65rem); color: var(--text-cool); line-height:1.6; min-height:3.4em; }
+  .t-cursor{ display:inline-block; width:0.5em; background: var(--text-cool); margin-left:2px; animation: t-blink 1s step-end infinite; }
+  @keyframes t-blink{ 0%,50%{opacity:1;} 50.01%,100%{opacity:0;} }
+  #t-terminal{
+    margin:4.2rem auto 0; max-width:540px; text-align:left; background: rgba(255,255,255,0.03);
+    border:1px solid rgba(255,255,255,0.1); border-radius:14px; backdrop-filter:blur(20px);
+    box-shadow: 0 20px 60px -20px rgba(108,140,224,0.2), 0 0 80px -30px rgba(139,111,217,0.2);
+    opacity:0; transform:translateY(24px); overflow:hidden;
+  }
+  #t-bar{ display:flex; gap:7px; padding:12px 16px; border-bottom:1px solid rgba(255,255,255,0.08); }
+  #t-bar span{ width:10px; height:10px; border-radius:50%; background:rgba(255,255,255,0.12); }
+  #t-body{ padding:22px 24px 26px; font-family: var(--mono); font-size:0.92rem; }
+  #t-code{ color:#9db8f5; }
+  #t-code .str{ color:#c9f2b8; }
+  #t-output{ margin-top:14px; color: var(--text-warm-dim); opacity:0; }
+  #t-output::before{ content:'> '; color: var(--blue-cool); }
+  #t-cue{
+    position:absolute; bottom:5vh; left:50%; transform:translateX(-50%); z-index:5;
+    display:flex; flex-direction:column; align-items:center; gap:10px; opacity:0;
+    font-family: var(--mono); font-size:0.68rem; letter-spacing:0.25em; color: var(--text-warm-dim); text-transform:uppercase;
+  }
+  #t-cue svg{ animation: t-drift 2.2s ease-in-out infinite; }
+  @keyframes t-drift{ 0%,100%{transform:translateY(0);opacity:0.5;} 50%{transform:translateY(8px);opacity:1;} }
+
+  /* ============================================================
+     SCENE 2 — THE BEGINNING (an iris of light opening onto the
+     already-present Room beneath it — the literal "aperture" from
+     the Design Bible, built as a shrinking black mask, not a
+     separate 3D scene)
+     ============================================================ */
+  #scene-beginning-wrap{ height:130vh; }
+  #scene-beginning{ background:transparent; }
+  #b-iris{
+    position:absolute; inset:0; z-index:6; background: var(--void);
+    clip-path: circle(0% at 50% 50%);
+  }
+  #b-iris-glow{
+    position:absolute; inset:0; z-index:7; pointer-events:none; mix-blend-mode:screen; opacity:0.9;
+    background: radial-gradient(circle at 50% 50%, var(--blue-cool-soft) 0%, transparent 2%);
+  }
+
+  /* ============================================================
+     SCENE 3 — THE ROOM (warm now, not black — the pivot's clearest
+     expression: amber practical key light, violet moonlight as the
+     one cool accent, everything else warm charcoal)
+     ============================================================ */
+  #scene-room-wrap{ height:600vh; }
+  #r-vignette{ position:absolute; inset:0; z-index:2; pointer-events:none; background: radial-gradient(ellipse at center, transparent 35%, rgba(10,8,6,0.72) 100%); }
+  #r-narrative{ position:absolute; inset:0; z-index:4; display:flex; align-items:center; justify-content:center; pointer-events:none; }
+  .r-line{ position:absolute; font-family: var(--serif); font-weight:300; font-size:clamp(1.3rem,3.2vw,2.1rem); color: var(--text-warm); opacity:0; text-align:center; text-shadow:0 0 40px rgba(232,168,85,0.25); max-width:78vw; }
+  #r-hint{ position:absolute; bottom:4vh; left:50%; transform:translateX(-50%); z-index:5; font-family: var(--mono); font-size:0.66rem; letter-spacing:0.25em; color: var(--text-warm-dim); text-transform:uppercase; opacity:0.6; }
+
+  /* ---------- milestone checkpoint card ---------- */
+  #checkpoint{ position:relative; z-index:3; min-height:60vh; display:flex; align-items:center; justify-content:center; padding:10vh 6vw; background: var(--charcoal-warm-deep); }
+  #checkpoint .card{ max-width:520px; text-align:center; padding:3rem 2.5rem; border:1px solid var(--panel-warm-border); border-radius:16px; background: var(--panel-warm); backdrop-filter:blur(20px); }
+  #checkpoint .eyebrow{ font-family: var(--mono); font-size:0.68rem; letter-spacing:0.3em; color: var(--amber); text-transform:uppercase; margin-bottom:1.1rem; }
+  #checkpoint h2{ font-family: var(--serif); font-weight:400; font-size:1.5rem; color: var(--text-warm); margin-bottom:0.8rem; }
+  #checkpoint p{ color: var(--text-warm-dim); font-size:0.95rem; line-height:1.6; }
+#r-veil{ position:absolute; inset:0; z-index:6; pointer-events:none; background: var(--charcoal-warm-deep); opacity:0; }
+
+/* ===== The Builder's Lab ===== */
+  #scene-lab{
+    /* -- the Lab is the clearest expression of the light pivot -- */
+    --paper: #f7f4ee;
+    --paper-deep: #ece6d8;
+    --ink: #211c16;
+    --ink-dim: #6b6357;
+    --charcoal-warm-deep: #0f0c09;  /* used only for the entrance fade, echoing the Room */
+
+    --amber: #e8a855; --amber-soft: rgba(232,168,85,0.35);
+    --violet: #8b6fd9; --violet-soft: rgba(139,111,217,0.28);
+
+    --sans: 'Space Grotesk', ui-sans-serif, sans-serif;
+    --serif: 'Fraunces', ui-serif, serif;
+    --mono: 'JetBrains Mono', ui-monospace, monospace;
+
+    --panel: rgba(33,28,22,0.045);
+    --panel-border: rgba(33,28,22,0.1);
+  }
+  *{ margin:0; padding:0; box-sizing:border-box; }
+  html,body{ background: var(--paper); color: var(--ink); font-family: var(--sans); overflow:hidden; height:100%; cursor:none; }
+  @media (max-width:780px){ body{ cursor:auto; } }
+  canvas{ display:block; }
+
+  #lab-canvas-wrap{ position:fixed; inset:0; z-index:1; }
+  #vignette{ position:fixed; inset:0; z-index:2; pointer-events:none; background: radial-gradient(ellipse at center, transparent 45%, rgba(33,28,22,0.08) 100%); }
+  #cursor-glow{
+    position:fixed; width:220px; height:220px; border-radius:50%; pointer-events:none; z-index:999;
+    background:radial-gradient(circle, var(--amber-soft) 0%, transparent 70%); mix-blend-mode:multiply;
+    transform:translate(-50%,-50%); opacity:0; transition:opacity 0.4s ease; filter:blur(8px);
+  }
+  #lab-entrance-veil{ position:fixed; inset:0; z-index:998; background: var(--charcoal-warm-deep); pointer-events:none; }
+
+  #milestone-label{ position:fixed; top:4vh; left:4vh; z-index:20; font-family: var(--mono); font-size:0.66rem; letter-spacing:0.28em; text-transform:uppercase; color: var(--ink-dim); }
+  #lab-title{ position:fixed; top:calc(4vh + 22px); left:4vh; z-index:20; font-family: var(--serif); font-weight:400; font-size:1.3rem; color: var(--ink); opacity:0; }
+  #mute-btn{
+    position:fixed; top:4vh; right:4vh; z-index:998; width:42px; height:42px; border-radius:50%;
+    border:1px solid var(--panel-border); background:rgba(255,255,255,0.5); backdrop-filter:blur(12px);
+    display:flex; align-items:center; justify-content:center; cursor:pointer;
+  }
+  #mute-btn svg{ width:17px; height:17px; stroke: var(--ink); }
+
+  #prompt{
+    position:fixed; bottom:5vh; left:50%; transform:translateX(-50%); z-index:15;
+    font-family: var(--mono); font-size:0.68rem; letter-spacing:0.22em; text-transform:uppercase;
+    color: var(--ink-dim); opacity:0; text-align:center;
+  }
+
+  .node{
+    position:fixed; transform:translate(-50%,-50%); z-index:10; text-align:center; cursor:pointer;
+    pointer-events:auto; transition:transform 0.25s ease, opacity 0.5s ease;
+  }
+  .node:hover{ transform:translate(-50%,-50%) scale(1.06); }
+  .node .dot{ width:9px; height:9px; border-radius:50%; margin:0 auto 10px; box-shadow:0 0 16px 3px currentColor; }
+  .node .cat{ font-family: var(--mono); font-size:0.62rem; letter-spacing:0.18em; text-transform:uppercase; opacity:0.65; margin-bottom:4px; color: var(--ink-dim); }
+  .node .title{ font-family: var(--serif); font-weight:500; font-size:1.15rem; color: var(--ink); }
+  .node.hidden{ opacity:0; pointer-events:none; }
+
+  #return-btn{
+    position:fixed; bottom:5vh; left:50%; transform:translateX(-50%); z-index:20;
+    padding:10px 22px; border-radius:999px; border:1px solid var(--panel-border); background:rgba(255,255,255,0.65);
+    backdrop-filter:blur(10px); font-family: var(--mono); font-size:0.68rem; letter-spacing:0.1em; text-transform:uppercase;
+    color: var(--ink-dim); cursor:pointer; opacity:0; pointer-events:none; transition:opacity 0.5s ease, color 0.3s ease;
+  }
+  #return-btn:hover{ color: var(--ink); }
+
+  #placeholder-card{
+    position:fixed; left:50%; top:50%; transform:translate(-50%,-42%); z-index:20;
+    max-width:420px; text-align:center; padding:2.6rem 2.4rem; border-radius:18px;
+    background:rgba(255,255,255,0.7); border:1px solid var(--panel-border); backdrop-filter:blur(16px);
+    opacity:0; pointer-events:none;
+  }
+  #placeholder-card .eyebrow{ font-family: var(--mono); font-size:0.66rem; letter-spacing:0.24em; text-transform:uppercase; margin-bottom:0.9rem; }
+  #placeholder-card h3{ font-family: var(--serif); font-weight:400; font-size:1.5rem; color: var(--ink); margin-bottom:0.7rem; }
+  #placeholder-card p{ font-family: var(--sans); font-weight:300; font-size:0.92rem; color: var(--ink-dim); line-height:1.6; }
+
+/* ===== Evolution + The City ===== */
+  #scene-spine-momentum{
+    --dusk: #171a24;           /* Evolution's background — dusk, not black */
+    --dusk-deep: #0f111a;
+    --night: #10131f;          /* The City's sky — the one place darkness is allowed */
+    --paper: #f7f4ee;          /* used only in UI chrome, not the City itself */
+    --ink: #f2ece0;
+    --ink-dim: #9a9baa;
+    --blue: #6c8ce0; --blue-soft: rgba(108,140,224,0.3);
+    --violet: #8b6fd9; --violet-soft: rgba(139,111,217,0.28);
+    --amber: #e8a855; --amber-soft: rgba(232,168,85,0.3);
+    --sans:'Space Grotesk', ui-sans-serif, sans-serif;
+    --serif:'Fraunces', ui-serif, serif;
+    --mono:'JetBrains Mono', ui-monospace, monospace;
+    --panel: rgba(242,236,224,0.05); --panel-border: rgba(242,236,224,0.12);
+  }
+  *{ margin:0; padding:0; box-sizing:border-box; }
+  html,body{ background:var(--dusk); color:var(--ink); font-family:var(--sans); overflow-x:hidden; cursor:none; }
+  @media (max-width:900px){ body{ cursor:auto; } }
+  canvas{ display:block; }
+
+  #cursor-glow{
+    position:fixed; width:220px; height:220px; border-radius:50%; pointer-events:none; z-index:999;
+    background:radial-gradient(circle, var(--blue-soft) 0%, transparent 70%); mix-blend-mode:screen;
+    transform:translate(-50%,-50%); opacity:0; transition:opacity 0.4s ease, background 1.5s ease; filter:blur(6px);
+  }
+  #milestone-label{ position:fixed; top:4vh; left:4vh; z-index:998; font-family:var(--mono); font-size:0.66rem; letter-spacing:0.28em; text-transform:uppercase; color:var(--ink-dim); }
+  #mute-btn{
+    position:fixed; top:4vh; right:4vh; z-index:998; width:42px; height:42px; border-radius:50%;
+    border:1px solid var(--panel-border); background:var(--panel); backdrop-filter:blur(12px);
+    display:flex; align-items:center; justify-content:center; cursor:pointer;
+  }
+  #mute-btn svg{ width:17px; height:17px; stroke:var(--ink); }
+
+  .scene-tall{ position:relative; z-index:0; }
+  .scene-sticky{ position:sticky; top:0; height:100vh; width:100%; overflow:hidden; }
+
+  /* ============================================================
+     EVOLUTION — abstracted, path as the only light, The Hold
+     ============================================================ */
+  #scene-evolution-wrap{ height:650vh; }
+  #scene-evolution{ background:var(--dusk); }
+  #ev-ambient{ position:absolute; inset:0; z-index:0; pointer-events:none; background: radial-gradient(ellipse 80% 60% at 50% 50%, rgba(108,140,224,0.05), transparent 70%); }
+  #ev-stage{ position:absolute; inset:0; z-index:2; display:flex; align-items:center; padding:0 6vw; }
+  #ev-path-col{ width:90px; height:78vh; position:relative; flex-shrink:0; }
+  #ev-path-svg{ width:100%; height:100%; overflow:visible; }
+  .ev-dot{ fill:var(--dusk-deep); stroke:rgba(242,236,224,0.18); stroke-width:1.6; transition:stroke 0.5s ease; }
+  .ev-dot.active{ fill:var(--node-color, var(--blue)); stroke:var(--node-color, var(--blue)); filter:drop-shadow(0 0 8px var(--node-color, var(--blue))); }
+  #ev-info-col{ flex:1; max-width:640px; padding-left:6vw; position:relative; height:300px; }
+  .ev-milestone{ position:absolute; inset:0; display:flex; flex-direction:column; justify-content:center; opacity:0; pointer-events:none; }
+  .ev-milestone .index{ font-family:var(--mono); font-size:0.7rem; letter-spacing:0.3em; text-transform:uppercase; margin-bottom:1.2rem; }
+  .ev-milestone h3{ font-family:var(--serif); font-weight:400; font-size:clamp(2rem,5vw,3.2rem); margin-bottom:1.1rem; color:var(--ink); }
+  .ev-milestone .tag{ font-family:var(--mono); font-size:0.85rem; color:var(--ink-dim); margin-bottom:1.1rem; }
+  .ev-milestone p{ font-family:var(--sans); font-weight:300; font-size:1.05rem; line-height:1.7; color:var(--ink-dim); max-width:42ch; }
+  #ev-progress-label{ position:absolute; bottom:4vh; left:4vh; z-index:5; font-family:var(--mono); font-size:0.65rem; letter-spacing:0.2em; color:var(--ink-dim); text-transform:uppercase; }
+  #ev-hint{ position:absolute; bottom:4vh; right:4vh; z-index:5; font-family:var(--mono); font-size:0.65rem; letter-spacing:0.2em; color:var(--ink-dim); text-transform:uppercase; opacity:0.6; }
+  #ev-expand-glow{ position:absolute; inset:0; z-index:3; pointer-events:none; opacity:0; background: radial-gradient(circle at 15% 50%, rgba(232,168,85,0.6), transparent 2%); }
+  @media (max-width:900px){
+    #ev-stage{ flex-direction:column; justify-content:flex-start; padding-top:10vh; }
+    #ev-path-col{ width:78vw; height:90px; }
+    #ev-info-col{ padding-left:0; padding-top:5vh; height:260px; }
+  }
+
+  /* ============================================================
+     THE CITY — the one deliberate exception to "mostly light"
+     ============================================================ */
+  #scene-city-wrap{ height:700vh; }
+  #scene-city{ background:var(--night); }
+  .vignette{ position:absolute; inset:0; z-index:2; pointer-events:none; background: radial-gradient(ellipse at center, transparent 35%, rgba(6,7,12,0.72) 100%); }
+  #city-narrative{ position:absolute; inset:0; z-index:4; display:flex; align-items:center; justify-content:center; pointer-events:none; }
+  .city-line{ position:absolute; font-family:var(--serif); font-weight:300; font-size:clamp(1.4rem,3.4vw,2.3rem); color:var(--ink); opacity:0; text-align:center; text-shadow:0 0 50px rgba(108,140,224,0.35); max-width:80vw; }
+  #city-hint{ position:absolute; bottom:4vh; left:50%; transform:translateX(-50%); z-index:5; font-family:var(--mono); font-size:0.68rem; letter-spacing:0.25em; color:var(--ink-dim); text-transform:uppercase; opacity:0.6; }
+  .fade-veil{ position:absolute; inset:0; z-index:3; pointer-events:none; background:var(--dusk); opacity:0; }
+
+/* ===== Final Console ===== */
+  #scene-console{
+    --space: #0d1220;          /* deep, soft space-blue — not pure black */
+    --space-deep: #080b15;
+    --dusk: #171a24;           /* matches Evolution/City's tone, for the entrance veil */
+    --ink: #f2ece0;
+    --ink-dim: #a3a2ac;
+    --blue: #6c8ce0; --blue-soft: rgba(108,140,224,0.28);
+    --amber: #e8b26a; --amber-soft: rgba(232,178,106,0.3);
+    --violet: #9b86d9;
+    --sans:'Space Grotesk', ui-sans-serif, sans-serif;
+    --serif:'Fraunces', ui-serif, serif;
+    --mono:'JetBrains Mono', ui-monospace, monospace;
+    --panel: rgba(242,236,224,0.05); --panel-border: rgba(242,236,224,0.14);
+  }
+  *{ margin:0; padding:0; box-sizing:border-box; }
+  html,body{ background:var(--space); color:var(--ink); font-family:var(--sans); cursor:none; height:100%; overflow:hidden; }
+  @media (max-width:780px){ body{ cursor:auto; overflow-y:auto; } }
+  canvas{ display:block; }
+
+  #cs-canvas-wrap{ position:fixed; inset:0; z-index:0; }
+  #cs-entrance-veil{ position:fixed; inset:0; z-index:998; background:var(--dusk); pointer-events:none; }
+  #cursor-glow{
+    position:fixed; width:220px; height:220px; border-radius:50%; pointer-events:none; z-index:999;
+    background:radial-gradient(circle, var(--amber-soft) 0%, transparent 70%); mix-blend-mode:screen;
+    transform:translate(-50%,-50%); opacity:0; transition:opacity 0.4s ease; filter:blur(6px);
+  }
+  #milestone-label{ position:fixed; top:4vh; left:4vh; z-index:20; font-family:var(--mono); font-size:0.66rem; letter-spacing:0.28em; text-transform:uppercase; color:var(--ink-dim); }
+  #mute-btn{
+    position:fixed; top:4vh; right:4vh; z-index:998; width:42px; height:42px; border-radius:50%;
+    border:1px solid var(--panel-border); background:var(--panel); backdrop-filter:blur(12px);
+    display:flex; align-items:center; justify-content:center; cursor:pointer;
+  }
+  #mute-btn svg{ width:17px; height:17px; stroke:var(--ink); }
+
+  #stage{ position:relative; z-index:3; min-height:100vh; display:flex; align-items:center; justify-content:center; padding:8vh 5vw; overflow-y:auto; }
+
+  #console{
+    width:100%; max-width:640px;
+    background: rgba(242,236,224,0.045); border:1px solid var(--panel-border); border-radius:18px;
+    backdrop-filter: blur(26px); -webkit-backdrop-filter: blur(26px);
+    box-shadow: 0 0 0 1px rgba(255,255,255,0.02), 0 30px 90px -30px rgba(108,140,224,0.2), 0 0 120px -40px rgba(232,178,106,0.18);
+    padding:3rem 3rem 2.6rem; opacity:0; transform:translateY(20px);
+  }
+  #console-header{ font-family:var(--mono); font-size:0.72rem; letter-spacing:0.3em; text-transform:uppercase; color:var(--amber); margin-bottom:0.6rem; }
+  #console-rule{ font-family:var(--mono); font-size:0.7rem; color:rgba(232,178,106,0.3); margin-bottom:1.8rem; white-space:nowrap; overflow:hidden; }
+
+  .field{ margin-bottom:1.6rem; opacity:0; transform:translateY(10px); }
+  .field .label{ font-family:var(--mono); font-size:0.65rem; letter-spacing:0.25em; text-transform:uppercase; color:var(--ink-dim); margin-bottom:0.5rem; }
+  .field .value{ font-family:var(--sans); font-size:1.05rem; font-weight:400; line-height:1.5; color:var(--ink); }
+  .field .value.name{
+    font-family:var(--serif); font-size:1.5rem; font-weight:500;
+    background: linear-gradient(90deg, #f2ece0, #d8c8a8, #a8bce8);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+  }
+  .field .tags{ display:flex; flex-wrap:wrap; gap:8px; }
+  .field .tag{ font-family:var(--mono); font-size:0.8rem; padding:4px 12px; border:1px solid var(--panel-border); border-radius:999px; color:var(--ink); background:rgba(232,178,106,0.06); }
+
+  .quest-list{ list-style:none; }
+  .quest-list li{ font-family:var(--mono); font-size:0.92rem; color:var(--ink-dim); display:flex; align-items:baseline; gap:10px; margin-bottom:0.5rem; opacity:0; transform:translateX(-8px); }
+  .quest-list li .check{ color:var(--amber); text-shadow:0 0 10px rgba(232,178,106,0.6); }
+
+  #status-ticker{ font-family:var(--mono); font-size:1rem; color:var(--violet); min-height:1.4em; }
+  #status-ticker::after{ content:''; display:inline-block; width:0.5em; height:1em; background:var(--violet); margin-left:4px; vertical-align:text-bottom; animation:blink 1s step-end infinite; }
+  @keyframes blink{ 0%,50%{opacity:1;} 50.01%,100%{opacity:0;} }
+
+  #progress-row{ display:flex; align-items:center; gap:14px; margin-bottom:0.4rem; }
+  #progress-track{ flex:1; height:6px; border-radius:999px; background:rgba(242,236,224,0.1); overflow:hidden; }
+  #progress-fill{ height:100%; width:0%; background: linear-gradient(90deg, var(--blue), var(--amber)); border-radius:999px; }
+  #progress-pct{ font-family:var(--mono); font-size:0.8rem; color:var(--ink-dim); min-width:3.5em; text-align:right; }
+
+  #final-message{ margin-top:2.4rem; padding-top:2rem; border-top:1px solid var(--panel-border); text-align:center; opacity:0; }
+  #final-message p{ font-family:var(--serif); font-weight:300; font-size:clamp(1.05rem,2vw,1.3rem); line-height:1.8; color:var(--ink); }
+  #final-message p.dim{ color:var(--ink-dim); font-size:0.95rem; font-family:var(--sans); }
+
+  #cta{
+    display:inline-flex; align-items:center; gap:10px; margin:1.8rem auto 0; padding:14px 28px; border-radius:999px;
+    border:1px solid rgba(232,178,106,0.4); background:rgba(232,178,106,0.08); color:var(--ink);
+    font-family:var(--mono); font-size:0.85rem; letter-spacing:0.08em; text-transform:uppercase; cursor:pointer;
+    transition: transform 0.3s ease, background 0.3s ease, box-shadow 0.3s ease;
+  }
+  #cta:hover{ transform:translateY(-2px); background:rgba(232,178,106,0.16); box-shadow:0 10px 40px -10px rgba(232,178,106,0.5); }
+  #cta-wrap{ display:flex; justify-content:center; opacity:0; }
+
+/* ===== FitCoach AI World ===== */
+  #world-fitcoach{
+    --paper:#f6f7f6; --paper-deep:#e9ece9; --ink:#181c1a; --ink-dim:#697168;
+    --charcoal-warm-deep:#0f0c09;
+    --accent:#1fb8a3; --accent-soft:rgba(31,184,163,0.28); --accent-deep:#0e7d6d;
+    --danger:#e2584a;
+    --sans:'Space Grotesk', ui-sans-serif, sans-serif;
+    --serif:'Fraunces', ui-serif, serif;
+    --mono:'JetBrains Mono', ui-monospace, monospace;
+    --panel: rgba(24,28,26,0.045); --panel-border: rgba(24,28,26,0.1);
+  }
+  *{ margin:0; padding:0; box-sizing:border-box; }
+  html,body{ background:var(--paper); color:var(--ink); font-family:var(--sans); overflow:hidden; height:100%; cursor:none; }
+  @media (max-width:780px){ body{ cursor:auto; } }
+  canvas{ display:block; }
+
+  #fc-canvas-wrap{ position:fixed; inset:0; z-index:1; }
+  #fc-vignette{ position:fixed; inset:0; z-index:2; pointer-events:none; background: radial-gradient(ellipse at center, transparent 45%, rgba(24,28,26,0.09) 100%); }
+  #fc-cursor-glow{
+    position:fixed; width:220px; height:220px; border-radius:50%; pointer-events:none; z-index:999;
+    background:radial-gradient(circle, var(--accent-soft) 0%, transparent 70%); mix-blend-mode:multiply;
+    transform:translate(-50%,-50%); opacity:0; transition:opacity 0.4s ease; filter:blur(8px);
+  }
+  #fc-entrance-veil{ position:fixed; inset:0; z-index:998; background:var(--charcoal-warm-deep); pointer-events:none; }
+
+  #fc-env-label{ position:fixed; top:4vh; left:4vh; z-index:20; font-family:var(--mono); font-size:0.66rem; letter-spacing:0.28em; text-transform:uppercase; color:var(--accent-deep); opacity:0; }
+  #fc-env-sub{ position:fixed; top:calc(4vh + 22px); left:4vh; z-index:20; font-family:var(--serif); font-size:1.05rem; color:var(--ink); opacity:0; }
+
+  #fc-return-btn, #fc-text-toggle{
+    position:fixed; top:4vh; z-index:20; border-radius:999px; border:1px solid var(--panel-border);
+    background:rgba(255,255,255,0.6); backdrop-filter:blur(12px); cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+  }
+  #fc-return-btn{ right:4vh; padding:10px 20px; font-family:var(--mono); font-size:0.66rem; letter-spacing:0.1em; text-transform:uppercase; color:var(--ink-dim); opacity:0; }
+  #fc-return-btn:hover{ color:var(--ink); }
+  #fc-text-toggle{ right:calc(4vh + 172px); width:42px; height:42px; opacity:0; }
+  #fc-text-toggle svg{ width:16px; height:16px; stroke:var(--ink); }
+
+  .hotspot{
+    position:fixed; transform:translate(-50%,-50%); z-index:10; text-align:center;
+    cursor:pointer; pointer-events:auto; transition:opacity 0.5s ease, transform 0.25s ease;
+  }
+  .hotspot:hover{ transform:translate(-50%,-50%) scale(1.07); }
+  .hotspot .ring{ width:15px; height:15px; border-radius:50%; margin:0 auto 8px; border:1.5px solid var(--accent); box-shadow:0 0 14px 2px var(--accent-soft); animation:hs-pulse 2.4s ease-in-out infinite; }
+  @keyframes hs-pulse{ 0%,100%{transform:scale(1);opacity:0.65;} 50%{transform:scale(1.3);opacity:1;} }
+  .hotspot .name{ font-family:var(--mono); font-size:0.7rem; letter-spacing:0.1em; text-transform:uppercase; color:var(--ink); text-shadow:0 0 14px rgba(246,247,246,0.9); }
+  .hotspot.hidden{ opacity:0; pointer-events:none; }
+
+  #fc-overview-hint{ position:fixed; bottom:4vh; left:50%; transform:translateX(-50%); z-index:15; font-family:var(--mono); font-size:0.68rem; letter-spacing:0.25em; color:var(--ink-dim); text-transform:uppercase; opacity:0; text-align:center; }
+  #fc-look-hint{ position:fixed; bottom:4vh; left:50%; transform:translateX(-50%); z-index:15; font-family:var(--mono); font-size:0.65rem; letter-spacing:0.2em; color:var(--ink-dim); text-transform:uppercase; opacity:0; pointer-events:none; }
+
+  #fc-progress-rail{ position:fixed; right:4vh; top:50%; transform:translateY(-50%); z-index:20; display:flex; flex-direction:column; gap:16px; }
+  #fc-progress-rail .dot{ width:7px; height:7px; border-radius:50%; background:rgba(24,28,26,0.16); cursor:pointer; transition:background 0.4s ease, transform 0.4s ease; }
+  #fc-progress-rail .dot.active{ background:var(--accent-deep); box-shadow:0 0 10px var(--accent-soft); transform:scale(1.5); }
+  @media (max-width:780px){ #fc-progress-rail{ display:none; } }
+
+  #fc-beat-panel{ position:fixed; left:6vw; bottom:8vh; z-index:15; max-width:440px; opacity:0; transform:translateY(16px); pointer-events:none; }
+  #fc-beat-panel .eyebrow{ font-family:var(--mono); font-size:0.68rem; letter-spacing:0.25em; text-transform:uppercase; color:var(--accent-deep); margin-bottom:0.8rem; }
+  #fc-beat-panel h3{ font-family:var(--serif); font-weight:400; font-size:clamp(1.3rem,2.6vw,1.8rem); margin-bottom:0.9rem; line-height:1.2; color:var(--ink); }
+  #fc-beat-panel p{ font-family:var(--sans); font-weight:300; font-size:0.98rem; line-height:1.65; color:var(--ink-dim); margin-bottom:1.1rem; }
+
+  #fc-text-mode{ position:fixed; inset:0; z-index:50; background:var(--paper); opacity:0; pointer-events:none; overflow-y:auto; padding:14vh 8vw 10vh; }
+  #fc-text-mode.open{ pointer-events:auto; }
+  #fc-text-mode .tbeat{ max-width:640px; margin:0 auto 4.5rem; }
+  #fc-text-mode .tbeat .eyebrow{ font-family:var(--mono); font-size:0.68rem; letter-spacing:0.25em; text-transform:uppercase; color:var(--accent-deep); margin-bottom:0.7rem; }
+  #fc-text-mode .tbeat h3{ font-family:var(--serif); font-weight:400; font-size:1.5rem; margin-bottom:0.8rem; color:var(--ink); }
+  #fc-text-mode .tbeat p{ font-family:var(--sans); font-weight:300; font-size:1rem; line-height:1.7; color:var(--ink-dim); max-width:56ch; }
+
+/* ===== Gesture Board World ===== */
+  #world-gesture{
+    --paper:#f6f7f6; --paper-deep:#e9ece9; --ink:#181c1a; --ink-dim:#697168;
+    --charcoal-warm-deep:#0f0c09;
+    --accent:#a855f7; --accent-soft:rgba(168,85,247,0.26); --accent-deep:#7c3aed;
+    --danger:#e2584a;
+    --sans:'Space Grotesk', ui-sans-serif, sans-serif;
+    --serif:'Fraunces', ui-serif, serif;
+    --mono:'JetBrains Mono', ui-monospace, monospace;
+    --panel: rgba(24,28,26,0.045); --panel-border: rgba(24,28,26,0.1);
+  }
+  *{ margin:0; padding:0; box-sizing:border-box; }
+  html,body{ background:var(--paper); color:var(--ink); font-family:var(--sans); overflow:hidden; height:100%; cursor:none; }
+  @media (max-width:780px){ body{ cursor:auto; } }
+  canvas{ display:block; }
+
+  #gb-canvas-wrap{ position:fixed; inset:0; z-index:1; }
+  #gb-vignette{ position:fixed; inset:0; z-index:2; pointer-events:none; background: radial-gradient(ellipse at center, transparent 45%, rgba(24,28,26,0.09) 100%); }
+  #gb-cursor-glow{
+    position:fixed; width:220px; height:220px; border-radius:50%; pointer-events:none; z-index:999;
+    background:radial-gradient(circle, var(--accent-soft) 0%, transparent 70%); mix-blend-mode:multiply;
+    transform:translate(-50%,-50%); opacity:0; transition:opacity 0.4s ease; filter:blur(8px);
+  }
+  #gb-entrance-veil{ position:fixed; inset:0; z-index:998; background:var(--charcoal-warm-deep); pointer-events:none; }
+
+  #gb-env-label{ position:fixed; top:4vh; left:4vh; z-index:20; font-family:var(--mono); font-size:0.66rem; letter-spacing:0.28em; text-transform:uppercase; color:var(--accent-deep); opacity:0; }
+  #gb-env-sub{ position:fixed; top:calc(4vh + 22px); left:4vh; z-index:20; font-family:var(--serif); font-size:1.05rem; color:var(--ink); opacity:0; }
+
+  #gb-return-btn, #gb-text-toggle{
+    position:fixed; top:4vh; z-index:20; border-radius:999px; border:1px solid var(--panel-border);
+    background:rgba(255,255,255,0.6); backdrop-filter:blur(12px); cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+  }
+  #gb-return-btn{ right:4vh; padding:10px 20px; font-family:var(--mono); font-size:0.66rem; letter-spacing:0.1em; text-transform:uppercase; color:var(--ink-dim); opacity:0; }
+  #gb-return-btn:hover{ color:var(--ink); }
+  #gb-text-toggle{ right:calc(4vh + 172px); width:42px; height:42px; opacity:0; }
+  #gb-text-toggle svg{ width:16px; height:16px; stroke:var(--ink); }
+
+  .hotspot{
+    position:fixed; transform:translate(-50%,-50%); z-index:10; text-align:center;
+    cursor:pointer; pointer-events:auto; transition:opacity 0.5s ease, transform 0.25s ease;
+  }
+  .hotspot:hover{ transform:translate(-50%,-50%) scale(1.07); }
+  .hotspot .ring{ width:15px; height:15px; border-radius:50%; margin:0 auto 8px; border:1.5px solid var(--accent); box-shadow:0 0 14px 2px var(--accent-soft); animation:hs-pulse 2.4s ease-in-out infinite; }
+  @keyframes hs-pulse{ 0%,100%{transform:scale(1);opacity:0.65;} 50%{transform:scale(1.3);opacity:1;} }
+  .hotspot .name{ font-family:var(--mono); font-size:0.7rem; letter-spacing:0.1em; text-transform:uppercase; color:var(--ink); text-shadow:0 0 14px rgba(246,247,246,0.9); }
+  .hotspot.hidden{ opacity:0; pointer-events:none; }
+
+  #gb-overview-hint{ position:fixed; bottom:4vh; left:50%; transform:translateX(-50%); z-index:15; font-family:var(--mono); font-size:0.68rem; letter-spacing:0.25em; color:var(--ink-dim); text-transform:uppercase; opacity:0; text-align:center; }
+  #gb-look-hint{ position:fixed; bottom:4vh; left:50%; transform:translateX(-50%); z-index:15; font-family:var(--mono); font-size:0.65rem; letter-spacing:0.2em; color:var(--ink-dim); text-transform:uppercase; opacity:0; pointer-events:none; }
+
+  #gb-progress-rail{ position:fixed; right:4vh; top:50%; transform:translateY(-50%); z-index:20; display:flex; flex-direction:column; gap:16px; }
+  #gb-progress-rail .dot{ width:7px; height:7px; border-radius:50%; background:rgba(24,28,26,0.16); cursor:pointer; transition:background 0.4s ease, transform 0.4s ease; }
+  #gb-progress-rail .dot.active{ background:var(--accent-deep); box-shadow:0 0 10px var(--accent-soft); transform:scale(1.5); }
+  @media (max-width:780px){ #gb-progress-rail{ display:none; } }
+
+  #gb-beat-panel{ position:fixed; left:6vw; bottom:8vh; z-index:15; max-width:440px; opacity:0; transform:translateY(16px); pointer-events:none; }
+  #gb-beat-panel .eyebrow{ font-family:var(--mono); font-size:0.68rem; letter-spacing:0.25em; text-transform:uppercase; color:var(--accent-deep); margin-bottom:0.8rem; }
+  #gb-beat-panel h3{ font-family:var(--serif); font-weight:400; font-size:clamp(1.3rem,2.6vw,1.8rem); margin-bottom:0.9rem; line-height:1.2; color:var(--ink); }
+  #gb-beat-panel p{ font-family:var(--sans); font-weight:300; font-size:0.98rem; line-height:1.65; color:var(--ink-dim); margin-bottom:1.1rem; }
+
+  #gb-text-mode{ position:fixed; inset:0; z-index:50; background:var(--paper); opacity:0; pointer-events:none; overflow-y:auto; padding:14vh 8vw 10vh; }
+  #gb-text-mode.open{ pointer-events:auto; }
+  #gb-text-mode .tbeat{ max-width:640px; margin:0 auto 4.5rem; }
+  #gb-text-mode .tbeat .eyebrow{ font-family:var(--mono); font-size:0.68rem; letter-spacing:0.25em; text-transform:uppercase; color:var(--accent-deep); margin-bottom:0.7rem; }
+  #gb-text-mode .tbeat h3{ font-family:var(--serif); font-weight:400; font-size:1.5rem; margin-bottom:0.8rem; color:var(--ink); }
+  #gb-text-mode .tbeat p{ font-family:var(--sans); font-weight:300; font-size:1rem; line-height:1.7; color:var(--ink-dim); max-width:56ch; }
+
+/* ===== Repair AI World ===== */
+  #world-repair{
+    --paper:#f6f7f6; --paper-deep:#e9ece9; --ink:#181c1a; --ink-dim:#697168;
+    --charcoal-warm-deep:#0f0c09;
+    --accent:#e8a24a; --accent-soft:rgba(232,162,74,0.28); --accent-deep:#b06a1e;
+    --danger:#e2584a;
+    --sans:'Space Grotesk', ui-sans-serif, sans-serif;
+    --serif:'Fraunces', ui-serif, serif;
+    --mono:'JetBrains Mono', ui-monospace, monospace;
+    --panel: rgba(24,28,26,0.045); --panel-border: rgba(24,28,26,0.1);
+  }
+  *{ margin:0; padding:0; box-sizing:border-box; }
+  html,body{ background:var(--paper); color:var(--ink); font-family:var(--sans); overflow:hidden; height:100%; cursor:none; }
+  @media (max-width:780px){ body{ cursor:auto; } }
+  canvas{ display:block; }
+
+  #ra-canvas-wrap{ position:fixed; inset:0; z-index:1; }
+  #ra-vignette{ position:fixed; inset:0; z-index:2; pointer-events:none; background: radial-gradient(ellipse at center, transparent 45%, rgba(24,28,26,0.09) 100%); }
+  #ra-cursor-glow{
+    position:fixed; width:220px; height:220px; border-radius:50%; pointer-events:none; z-index:999;
+    background:radial-gradient(circle, var(--accent-soft) 0%, transparent 70%); mix-blend-mode:multiply;
+    transform:translate(-50%,-50%); opacity:0; transition:opacity 0.4s ease; filter:blur(8px);
+  }
+  #ra-entrance-veil{ position:fixed; inset:0; z-index:998; background:var(--charcoal-warm-deep); pointer-events:none; }
+
+  #ra-env-label{ position:fixed; top:4vh; left:4vh; z-index:20; font-family:var(--mono); font-size:0.66rem; letter-spacing:0.28em; text-transform:uppercase; color:var(--accent-deep); opacity:0; }
+  #ra-env-sub{ position:fixed; top:calc(4vh + 22px); left:4vh; z-index:20; font-family:var(--serif); font-size:1.05rem; color:var(--ink); opacity:0; }
+
+  #ra-return-btn, #ra-text-toggle{
+    position:fixed; top:4vh; z-index:20; border-radius:999px; border:1px solid var(--panel-border);
+    background:rgba(255,255,255,0.6); backdrop-filter:blur(12px); cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+  }
+  #ra-return-btn{ right:4vh; padding:10px 20px; font-family:var(--mono); font-size:0.66rem; letter-spacing:0.1em; text-transform:uppercase; color:var(--ink-dim); opacity:0; }
+  #ra-return-btn:hover{ color:var(--ink); }
+  #ra-text-toggle{ right:calc(4vh + 172px); width:42px; height:42px; opacity:0; }
+  #ra-text-toggle svg{ width:16px; height:16px; stroke:var(--ink); }
+
+  .hotspot{
+    position:fixed; transform:translate(-50%,-50%); z-index:10; text-align:center;
+    cursor:pointer; pointer-events:auto; transition:opacity 0.5s ease, transform 0.25s ease;
+  }
+  .hotspot:hover{ transform:translate(-50%,-50%) scale(1.07); }
+  .hotspot .ring{ width:15px; height:15px; border-radius:50%; margin:0 auto 8px; border:1.5px solid var(--accent); box-shadow:0 0 14px 2px var(--accent-soft); animation:hs-pulse 2.4s ease-in-out infinite; }
+  @keyframes hs-pulse{ 0%,100%{transform:scale(1);opacity:0.65;} 50%{transform:scale(1.3);opacity:1;} }
+  .hotspot .name{ font-family:var(--mono); font-size:0.7rem; letter-spacing:0.1em; text-transform:uppercase; color:var(--ink); text-shadow:0 0 14px rgba(246,247,246,0.9); }
+  .hotspot.hidden{ opacity:0; pointer-events:none; }
+
+  #ra-overview-hint{ position:fixed; bottom:4vh; left:50%; transform:translateX(-50%); z-index:15; font-family:var(--mono); font-size:0.68rem; letter-spacing:0.25em; color:var(--ink-dim); text-transform:uppercase; opacity:0; text-align:center; }
+  #ra-look-hint{ position:fixed; bottom:4vh; left:50%; transform:translateX(-50%); z-index:15; font-family:var(--mono); font-size:0.65rem; letter-spacing:0.2em; color:var(--ink-dim); text-transform:uppercase; opacity:0; pointer-events:none; }
+
+  #ra-progress-rail{ position:fixed; right:4vh; top:50%; transform:translateY(-50%); z-index:20; display:flex; flex-direction:column; gap:16px; }
+  #ra-progress-rail .dot{ width:7px; height:7px; border-radius:50%; background:rgba(24,28,26,0.16); cursor:pointer; transition:background 0.4s ease, transform 0.4s ease; }
+  #ra-progress-rail .dot.active{ background:var(--accent-deep); box-shadow:0 0 10px var(--accent-soft); transform:scale(1.5); }
+  @media (max-width:780px){ #ra-progress-rail{ display:none; } }
+
+  #ra-beat-panel{ position:fixed; left:6vw; bottom:8vh; z-index:15; max-width:440px; opacity:0; transform:translateY(16px); pointer-events:none; }
+  #ra-beat-panel .eyebrow{ font-family:var(--mono); font-size:0.68rem; letter-spacing:0.25em; text-transform:uppercase; color:var(--accent-deep); margin-bottom:0.8rem; }
+  #ra-beat-panel h3{ font-family:var(--serif); font-weight:400; font-size:clamp(1.3rem,2.6vw,1.8rem); margin-bottom:0.9rem; line-height:1.2; color:var(--ink); }
+  #ra-beat-panel p{ font-family:var(--sans); font-weight:300; font-size:0.98rem; line-height:1.65; color:var(--ink-dim); margin-bottom:1.1rem; }
+
+  #ra-text-mode{ position:fixed; inset:0; z-index:50; background:var(--paper); opacity:0; pointer-events:none; overflow-y:auto; padding:14vh 8vw 10vh; }
+  #ra-text-mode.open{ pointer-events:auto; }
+  #ra-text-mode .tbeat{ max-width:640px; margin:0 auto 4.5rem; }
+  #ra-text-mode .tbeat .eyebrow{ font-family:var(--mono); font-size:0.68rem; letter-spacing:0.25em; text-transform:uppercase; color:var(--accent-deep); margin-bottom:0.7rem; }
+  #ra-text-mode .tbeat h3{ font-family:var(--serif); font-weight:400; font-size:1.5rem; margin-bottom:0.8rem; color:var(--ink); }
+  #ra-text-mode .tbeat p{ font-family:var(--sans); font-weight:300; font-size:1rem; line-height:1.7; color:var(--ink-dim); max-width:56ch; }
+
+/* ===== AI Resume Builder World ===== */
+  #world-resume{
+    --paper:#f6f7f6; --paper-deep:#e9ece9; --ink:#181c1a; --ink-dim:#697168;
+    --charcoal-warm-deep:#0f0c09;
+    --accent:#4f8fe0; --accent-soft:rgba(79,143,224,0.22); --accent-deep:#2f5fa8;
+    --danger:#e2584a;
+    --sans:'Space Grotesk', ui-sans-serif, sans-serif;
+    --serif:'Fraunces', ui-serif, serif;
+    --mono:'JetBrains Mono', ui-monospace, monospace;
+    --panel: rgba(24,28,26,0.045); --panel-border: rgba(24,28,26,0.1);
+  }
+  *{ margin:0; padding:0; box-sizing:border-box; }
+  html,body{ background:var(--paper); color:var(--ink); font-family:var(--sans); overflow:hidden; height:100%; cursor:none; }
+  @media (max-width:780px){ body{ cursor:auto; } }
+  canvas{ display:block; }
+
+  #rb-canvas-wrap{ position:fixed; inset:0; z-index:1; }
+  #rb-vignette{ position:fixed; inset:0; z-index:2; pointer-events:none; background: radial-gradient(ellipse at center, transparent 45%, rgba(24,28,26,0.09) 100%); }
+  #rb-cursor-glow{
+    position:fixed; width:220px; height:220px; border-radius:50%; pointer-events:none; z-index:999;
+    background:radial-gradient(circle, var(--accent-soft) 0%, transparent 70%); mix-blend-mode:multiply;
+    transform:translate(-50%,-50%); opacity:0; transition:opacity 0.4s ease; filter:blur(8px);
+  }
+  #rb-entrance-veil{ position:fixed; inset:0; z-index:998; background:var(--charcoal-warm-deep); pointer-events:none; }
+
+  #rb-env-label{ position:fixed; top:4vh; left:4vh; z-index:20; font-family:var(--mono); font-size:0.66rem; letter-spacing:0.28em; text-transform:uppercase; color:var(--accent-deep); opacity:0; }
+  #rb-env-sub{ position:fixed; top:calc(4vh + 22px); left:4vh; z-index:20; font-family:var(--serif); font-size:1.05rem; color:var(--ink); opacity:0; }
+
+  #rb-return-btn, #rb-text-toggle{
+    position:fixed; top:4vh; z-index:20; border-radius:999px; border:1px solid var(--panel-border);
+    background:rgba(255,255,255,0.6); backdrop-filter:blur(12px); cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+  }
+  #rb-return-btn{ right:4vh; padding:10px 20px; font-family:var(--mono); font-size:0.66rem; letter-spacing:0.1em; text-transform:uppercase; color:var(--ink-dim); opacity:0; }
+  #rb-return-btn:hover{ color:var(--ink); }
+  #rb-text-toggle{ right:calc(4vh + 172px); width:42px; height:42px; opacity:0; }
+  #rb-text-toggle svg{ width:16px; height:16px; stroke:var(--ink); }
+
+  .hotspot{
+    position:fixed; transform:translate(-50%,-50%); z-index:10; text-align:center;
+    cursor:pointer; pointer-events:auto; transition:opacity 0.5s ease, transform 0.25s ease;
+  }
+  .hotspot:hover{ transform:translate(-50%,-50%) scale(1.07); }
+  .hotspot .ring{ width:15px; height:15px; border-radius:50%; margin:0 auto 8px; border:1.5px solid var(--accent); box-shadow:0 0 14px 2px var(--accent-soft); animation:hs-pulse 2.4s ease-in-out infinite; }
+  @keyframes hs-pulse{ 0%,100%{transform:scale(1);opacity:0.65;} 50%{transform:scale(1.3);opacity:1;} }
+  .hotspot .name{ font-family:var(--mono); font-size:0.7rem; letter-spacing:0.1em; text-transform:uppercase; color:var(--ink); text-shadow:0 0 14px rgba(246,247,246,0.9); }
+  .hotspot.hidden{ opacity:0; pointer-events:none; }
+
+  #rb-overview-hint{ position:fixed; bottom:4vh; left:50%; transform:translateX(-50%); z-index:15; font-family:var(--mono); font-size:0.68rem; letter-spacing:0.25em; color:var(--ink-dim); text-transform:uppercase; opacity:0; text-align:center; }
+  #rb-look-hint{ position:fixed; bottom:4vh; left:50%; transform:translateX(-50%); z-index:15; font-family:var(--mono); font-size:0.65rem; letter-spacing:0.2em; color:var(--ink-dim); text-transform:uppercase; opacity:0; pointer-events:none; }
+
+  #rb-progress-rail{ position:fixed; right:4vh; top:50%; transform:translateY(-50%); z-index:20; display:flex; flex-direction:column; gap:16px; }
+  #rb-progress-rail .dot{ width:7px; height:7px; border-radius:50%; background:rgba(24,28,26,0.16); cursor:pointer; transition:background 0.4s ease, transform 0.4s ease; }
+  #rb-progress-rail .dot.active{ background:var(--accent-deep); box-shadow:0 0 10px var(--accent-soft); transform:scale(1.5); }
+  @media (max-width:780px){ #rb-progress-rail{ display:none; } }
+
+  #rb-beat-panel{ position:fixed; left:6vw; bottom:8vh; z-index:15; max-width:440px; opacity:0; transform:translateY(16px); pointer-events:none; }
+  #rb-beat-panel .eyebrow{ font-family:var(--mono); font-size:0.68rem; letter-spacing:0.25em; text-transform:uppercase; color:var(--accent-deep); margin-bottom:0.8rem; }
+  #rb-beat-panel h3{ font-family:var(--serif); font-weight:400; font-size:clamp(1.3rem,2.6vw,1.8rem); margin-bottom:0.9rem; line-height:1.2; color:var(--ink); }
+  #rb-beat-panel p{ font-family:var(--sans); font-weight:300; font-size:0.98rem; line-height:1.65; color:var(--ink-dim); margin-bottom:1.1rem; }
+
+  #rb-text-mode{ position:fixed; inset:0; z-index:50; background:var(--paper); opacity:0; pointer-events:none; overflow-y:auto; padding:14vh 8vw 10vh; }
+  #rb-text-mode.open{ pointer-events:auto; }
+  #rb-text-mode .tbeat{ max-width:640px; margin:0 auto 4.5rem; }
+  #rb-text-mode .tbeat .eyebrow{ font-family:var(--mono); font-size:0.68rem; letter-spacing:0.25em; text-transform:uppercase; color:var(--accent-deep); margin-bottom:0.7rem; }
+  #rb-text-mode .tbeat h3{ font-family:var(--serif); font-weight:400; font-size:1.5rem; margin-bottom:0.8rem; color:var(--ink); }
+  #rb-text-mode .tbeat p{ font-family:var(--sans); font-weight:300; font-size:1rem; line-height:1.7; color:var(--ink-dim); max-width:56ch; }
+</style>
+</head>
+<body>
+
+  <div id="milestone-label">Chapter I — The Question</div>
+  <div id="world-transition-veil"></div>
+  <button id="skip-btn">Skip Story → Explore Portfolio</button>
+  <div id="cursor-glow"></div>
+  <button id="mute-btn" aria-label="Toggle ambient sound">
+    <svg id="icon-unmuted" viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+    </svg>
+    <svg id="icon-muted" viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="display:none">
+      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line>
+    </svg>
+  </button>
+
+  <!-- ============ TERMINAL + THE BEGINNING + THE ROOM ============ -->
+  <div id="scene-spine-quiet">
+
+<!-- SCENE 1 — TERMINAL -->
+  <div id="scene-terminal-wrap" class="scene-tall">
+    <section id="scene-terminal" class="scene-sticky">
+      <div id="t-ambient"></div>
+      <canvas id="t-particles"></canvas>
+      <div id="t-inner">
+        <div id="t-typeline"></div>
+        <div id="t-terminal">
+          <div id="t-bar"><span></span><span></span><span></span></div>
+          <div id="t-body"><div id="t-code"></div><div id="t-output">Hello, World!</div></div>
+        </div>
+      </div>
+      <div id="t-cue"><span>Scroll to continue</span><svg width="16" height="10" viewBox="0 0 16 10" fill="none"><path d="M1 1L8 8L15 1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    </section>
+  </div>
+
+  <!-- SCENE 2 — THE BEGINNING -->
+  <div id="scene-beginning-wrap" class="scene-tall">
+    <section id="scene-beginning" class="scene-sticky">
+      <div id="b-iris"></div>
+      <div id="b-iris-glow"></div>
+    </section>
+  </div>
+
+  <!-- SCENE 3 — THE ROOM -->
+  <div id="scene-room-wrap" class="scene-tall">
+    <section id="scene-room" class="scene-sticky">
+      <div id="r-canvas-wrap"></div>
+      <div id="r-vignette"></div>
+      <div id="r-narrative">
+        <div class="r-line" id="r-l1">I didn't start with big dreams.</div>
+        <div class="r-line" id="r-l2">I started with curiosity.</div>
+        <div class="r-line" id="r-l3">One bug.</div>
+        <div class="r-line" id="r-l4">One tutorial.</div>
+        <div class="r-line" id="r-l5">One project at a time.</div>
+      </div>
+      <div id="r-hint">Scroll to move through the room</div>
+      <div id="r-veil"></div>
+    </section>
+  </div>
+
+
+  </div>
+
+  <!-- ============ THE BUILDER'S LAB ============ -->
+  <section id="scene-lab">
+
+  <div id="lab-entrance-veil"></div>
+<div id="lab-title">The Builder's Lab</div>
+<div id="lab-canvas-wrap"></div>
+  <div id="vignette"></div>
+<div id="nodes"></div>
+  <div id="prompt">Select a project to enter</div>
+  <button id="return-btn">← Return to Overview</button>
+  <div id="placeholder-card">
+    <div class="eyebrow" id="pc-cat"></div>
+    <h3 id="pc-title"></h3>
+    <p id="pc-body"></p>
+  </div>
+
+
+  </section>
+
+  <!-- ============ EVOLUTION + THE CITY ============ -->
+  <div id="scene-spine-momentum">
+
+<!-- EVOLUTION -->
+  <div id="scene-evolution-wrap" class="scene-tall">
+    <section id="scene-evolution" class="scene-sticky">
+      <div id="ev-ambient"></div>
+      <div id="ev-stage">
+        <div id="ev-path-col">
+          <svg id="ev-path-svg" viewBox="0 0 90 780" preserveAspectRatio="none">
+            <path id="ev-track-bg" d="" fill="none" stroke="rgba(242,236,224,0.08)" stroke-width="2"/>
+            <path id="ev-track-fg" d="" fill="none" stroke="url(#evgrad)" stroke-width="2.4"/>
+            <defs><linearGradient id="evgrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#6c8ce0"/><stop offset="100%" stop-color="#8b6fd9"/></linearGradient></defs>
+            <g id="ev-dots"></g>
+          </svg>
+        </div>
+        <div id="ev-info-col"></div>
+      </div>
+      <div id="ev-progress-label">Milestone <span id="ev-progress-count">01</span> / 07</div>
+      <div id="ev-hint">Scroll to progress</div>
+      <div id="ev-expand-glow"></div>
+    </section>
+  </div>
+
+  <!-- THE CITY -->
+  <div id="scene-city-wrap" class="scene-tall">
+    <section id="scene-city" class="scene-sticky">
+      <div id="city-canvas-wrap"></div>
+      <div class="vignette"></div>
+      <div id="city-narrative">
+        <div class="city-line" id="city-l1">I don't want to write software.</div>
+        <div class="city-line" id="city-l2">I want to build products.</div>
+        <div class="city-line" id="city-l3">Products people remember.</div>
+        <div class="city-line" id="city-l4">Products that solve real problems.</div>
+      </div>
+      <div id="city-hint">Scroll to fly forward</div>
+      <div class="fade-veil" id="city-veil"></div>
+    </section>
+  </div>
+
+
+  </div>
+
+  <!-- ============ FINAL CONSOLE ============ -->
+  <section id="scene-console">
+
+  <div id="cs-entrance-veil"></div>
+<div id="cs-canvas-wrap"></div>
+<main id="stage">
+    <div id="console">
+      <div id="console-header">Mission Status</div>
+      <div id="console-rule">━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━</div>
+
+      <div class="field" id="f-name"><div class="label">Name</div><div class="value name">Ashar Kumar Prashant</div></div>
+      <div class="field" id="f-role"><div class="label">Role</div><div class="tags"><span class="tag">Software Engineer</span><span class="tag">AI Builder</span><span class="tag">Problem Solver</span></div></div>
+      <div class="field" id="f-mission"><div class="label">Current Mission</div><div class="value">Building products that solve real-world problems through AI, software engineering, and thoughtful design.</div></div>
+      <div class="field" id="f-objective"><div class="label">Long Term Objective</div><div class="value">Create technology that impacts millions of people while building a global software company.</div></div>
+      <div class="field" id="f-level"><div class="label">Current Level</div><div class="tags"><span class="tag">Computer Science Student</span><span class="tag">Always Learning</span><span class="tag">Always Building</span></div></div>
+
+      <div class="field" id="f-quests">
+        <div class="label">Current Quests</div>
+        <ul class="quest-list">
+          <li><span class="check">✓</span> Build Production-Ready Projects</li>
+          <li><span class="check">✓</span> Master AI &amp; Full Stack Development</li>
+          <li><span class="check">✓</span> Contribute to Open Source</li>
+          <li><span class="check">✓</span> Crack a Top Product-Based Company</li>
+          <li><span class="check">✓</span> Build a Startup with 10,000+ Active Users</li>
+        </ul>
+      </div>
+
+      <div class="field" id="f-progress"><div class="label">Mission Progress</div><div id="progress-row"><div id="progress-track"><div id="progress-fill"></div></div><div id="progress-pct">60%</div></div></div>
+      <div class="field" id="f-status"><div class="label">Status</div><div id="status-ticker"></div></div>
+
+      <div id="final-message">
+        <p>This isn't the destination.</p>
+        <p>It's only the beginning.</p>
+        <p class="dim">The next chapter hasn't been written yet.</p>
+      </div>
+
+      <div id="cta-wrap"><button id="cta">→ Explore My Work</button></div>
+    </div>
+  </main>
+
+
+  </section>
+
+  <!-- ============ PROJECT WORLDS (lazy-built overlays) ============ -->
+  <div id="world-fitcoach" class="world-overlay">
+
+  <div id="fc-entrance-veil"></div>
+  <div id="fc-canvas-wrap"></div>
+  <div id="fc-vignette"></div>
+  <div id="fc-cursor-glow"></div>
+
+  <div id="fc-env-label">Milestone 3 — FitCoach AI World</div>
+  <div id="fc-env-sub">AI + Computer Vision</div>
+  <button id="fc-text-toggle" aria-label="View as text">
+    <svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="14" y2="18"/></svg>
+  </button>
+  <button id="fc-return-btn">← Return to Lab</button>
+
+  <div id="fc-hotspots"></div>
+  <div id="fc-progress-rail"></div>
+  <div id="fc-beat-panel"></div>
+
+  <div id="fc-overview-hint">Click a station to explore</div>
+  <div id="fc-look-hint">Drag to look around</div>
+
+  <div id="fc-text-mode"><div id="fc-text-mode-inner"></div></div>
+
+
+  </div>
+  <div id="world-gesture" class="world-overlay">
+
+  <div id="gb-entrance-veil"></div>
+  <div id="gb-canvas-wrap"></div>
+  <div id="gb-vignette"></div>
+  <div id="gb-cursor-glow"></div>
+
+  <div id="gb-env-label">Milestone 4 — Gesture Board World</div>
+  <div id="gb-env-sub">Computer Vision</div>
+  <button id="gb-text-toggle" aria-label="View as text">
+    <svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="14" y2="18"/></svg>
+  </button>
+  <button id="gb-return-btn">← Return to Lab</button>
+
+  <div id="gb-hotspots"></div>
+  <div id="gb-progress-rail"></div>
+  <div id="gb-beat-panel"></div>
+
+  <div id="gb-overview-hint">Click a station to explore</div>
+  <div id="gb-look-hint">Drag to look around</div>
+
+  <div id="gb-text-mode"><div id="gb-text-mode-inner"></div></div>
+
+
+  </div>
+  <div id="world-repair" class="world-overlay">
+
+  <div id="ra-entrance-veil"></div>
+  <div id="ra-canvas-wrap"></div>
+  <div id="ra-vignette"></div>
+  <div id="ra-cursor-glow"></div>
+
+  <div id="ra-env-label">Milestone 4 — Repair AI World</div>
+  <div id="ra-env-sub">AI Assistant</div>
+  <button id="ra-text-toggle" aria-label="View as text">
+    <svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="14" y2="18"/></svg>
+  </button>
+  <button id="ra-return-btn">← Return to Lab</button>
+
+  <div id="ra-hotspots"></div>
+  <div id="ra-progress-rail"></div>
+  <div id="ra-beat-panel"></div>
+
+  <div id="ra-overview-hint">Click a station to explore</div>
+  <div id="ra-look-hint">Drag to look around</div>
+
+  <div id="ra-text-mode"><div id="ra-text-mode-inner"></div></div>
+
+
+  </div>
+  <div id="world-resume" class="world-overlay">
+
+  <div id="rb-entrance-veil"></div>
+  <div id="rb-canvas-wrap"></div>
+  <div id="rb-vignette"></div>
+  <div id="rb-cursor-glow"></div>
+
+  <div id="rb-env-label">Milestone 4 — AI Resume Builder Studio</div>
+  <div id="rb-env-sub">AI Productivity</div>
+  <button id="rb-text-toggle" aria-label="View as text">
+    <svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="14" y2="18"/></svg>
+  </button>
+  <button id="rb-return-btn">← Return to Lab</button>
+
+  <div id="rb-hotspots"></div>
+  <div id="rb-progress-rail"></div>
+  <div id="rb-beat-panel"></div>
+
+  <div id="rb-overview-hint">Click a station to explore</div>
+  <div id="rb-look-hint">Drag to look around</div>
+
+  <div id="rb-text-mode"><div id="rb-text-mode-inner"></div></div>
+
+
+  </div>
+
+<script>
+(function(){
+
+  /* ================================================================
+     SHARED CHROME — dynamic chapter label + Skip Story
+     ================================================================ */
+  const CHAPTERS = [
+    { id:'scene-terminal-wrap', label:'Chapter I — The Question' },
+    { id:'scene-beginning-wrap', label:'The Beginning' },
+    { id:'scene-room-wrap', label:'Chapter II — The Room' },
+    { id:'scene-lab', label:"Chapter III — The Builder's Lab" },
+    { id:'scene-evolution-wrap', label:'Chapter IV — Evolution' },
+    { id:'scene-city-wrap', label:'Chapter V — The City' },
+    { id:'scene-console', label:'Final Scene — Mission Console' }
+  ];
+  const labelEl = document.getElementById('milestone-label');
+  CHAPTERS.forEach((ch) => {
+    ScrollTrigger.create({
+      trigger: '#' + ch.id, start:'top center', end:'bottom center',
+      onEnter: () => { labelEl.textContent = ch.label; },
+      onEnterBack: () => { labelEl.textContent = ch.label; }
+    });
+  });
+
+  const skipBtn = document.getElementById('skip-btn');
+  setTimeout(() => skipBtn.classList.add('visible'), 4000);
+  skipBtn.addEventListener('click', () => {
+    document.getElementById('scene-lab').scrollIntoView({ behavior:'smooth' });
+  });
+
+  /* ================================================================
+     WORLD OVERLAY SYSTEM — the Match-Cut Zoom / fade-through-black
+     transition from the Camera Direction table, connecting the Lab
+     to each fully-built project world and back.
+     ================================================================ */
+  const WORLD_CONTAINER = { fitcoach:'world-fitcoach', gesture:'world-gesture', repair:'world-repair', resume:'world-resume' };
+  const worldInitialized = {};
+  let currentWorld = null;
+
+  window.openWorldOverlay = function(id){
+    const containerId = WORLD_CONTAINER[id];
+    if (!containerId) return;
+    const container = document.getElementById(containerId);
+    const veil = document.getElementById('world-transition-veil');
+    gsap.to(veil, { opacity:1, duration:0.6, ease:'power2.inOut', onComplete: () => {
+      if (!worldInitialized[id]){
+        if (id==='fitcoach') initFcWorld();
+        if (id==='gesture') initGbWorld();
+        if (id==='repair') initRaWorld();
+        if (id==='resume') initRbWorld();
+        worldInitialized[id] = true;
+      }
+      document.querySelectorAll('.world-overlay').forEach(el => { el.style.display='none'; });
+      container.style.display='block';
+      currentWorld = id;
+      gsap.to(veil, { opacity:0, duration:0.6, delay:0.15, ease:'power2.inOut' });
+    }});
+  };
+
+  window.closeWorldOverlay = function(){
+    const veil = document.getElementById('world-transition-veil');
+    gsap.to(veil, { opacity:1, duration:0.6, ease:'power2.inOut', onComplete: () => {
+      if (currentWorld){ document.getElementById(WORLD_CONTAINER[currentWorld]).style.display='none'; }
+      currentWorld = null;
+      gsap.to(veil, { opacity:0, duration:0.6, delay:0.15, ease:'power2.inOut' });
+      if (window.labReturnToOverview) window.labReturnToOverview();
+    }});
+  };
+
+
+  /* ============================================================ TERMINAL + THE BEGINNING + THE ROOM ============================================================ */
+(function(){
+  /* ================================================================
+     AUDIO — cool, sparse tone in the Terminal, warming as we cross
+     into the Room (the sonic version of the temperature pivot)
+     ================================================================ */
+  let actx = null, muted = false, drone = null, started = false;
+  function ensureAudio(){ if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); }
+  function startDrone(f1, f2){
+    if (drone || muted) return;
+    const master = actx.createGain(); master.gain.value = 0; master.connect(actx.destination);
+    master.gain.linearRampToValueAtTime(0.03, actx.currentTime + 3);
+    const o1 = actx.createOscillator(); o1.type='sine'; o1.frequency.value = f1;
+    const o2 = actx.createOscillator(); o2.type='sine'; o2.frequency.value = f2;
+    const filt = actx.createBiquadFilter(); filt.type='lowpass'; filt.frequency.value = 260;
+    o1.connect(filt); o2.connect(filt); filt.connect(master); o1.start(); o2.start();
+    drone = { master, o1, o2 };
+  }
+  function retune(f1, f2){ if (!drone) return; const t = actx.currentTime; drone.o1.frequency.linearRampToValueAtTime(f1, t+2.5); drone.o2.frequency.linearRampToValueAtTime(f2, t+2.5); }
+  function keyClick(){
+    if (!actx || muted) return;
+    const t = actx.currentTime; const o = actx.createOscillator(); const g = actx.createGain();
+    o.type='square'; o.frequency.value = 800+Math.random()*400;
+    g.gain.setValueAtTime(0.02,t); g.gain.exponentialRampToValueAtTime(0.0001,t+0.04);
+    o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t+0.05);
+  }
+  const muteBtn = document.getElementById('mute-btn');
+  const iconOn = document.getElementById('icon-unmuted'); const iconOff = document.getElementById('icon-muted');
+  muteBtn.addEventListener('click', () => {
+    ensureAudio(); if (actx.state==='suspended') actx.resume();
+    muted = !muted; iconOn.style.display = muted?'none':'block'; iconOff.style.display = muted?'block':'none';
+    if (muted && drone){ drone.master.gain.linearRampToValueAtTime(0, actx.currentTime+0.4); setTimeout(()=>{try{drone.o1.stop();drone.o2.stop();}catch(e){}}, 500); drone=null; }
+    else if (!muted && started){ startDrone(58,87); }
+  });
+
+  const glow = document.getElementById('cursor-glow');
+  window.addEventListener('mousemove', (e) => { glow.style.opacity='1'; glow.style.left=e.clientX+'px'; glow.style.top=e.clientY+'px'; });
+
+  function wait(ms){ return new Promise(r=>setTimeout(r,ms)); }
+
+  /* ================================================================
+     SCENE 1 — TERMINAL
+     ================================================================ */
+  const typeline = document.getElementById('t-typeline');
+  const tCanvas = document.getElementById('t-particles');
+  const tctx = tCanvas.getContext('2d');
+  let tParticles = [];
+  function resizeT(){ tCanvas.width=window.innerWidth; tCanvas.height=window.innerHeight; }
+  resizeT(); window.addEventListener('resize', resizeT);
+  function initTParticles(){
+    const count = window.innerWidth<700?26:50;
+    tParticles = Array.from({length:count},()=>({ x:Math.random()*tCanvas.width, y:Math.random()*tCanvas.height, r:Math.random()*1.3+0.3, speed:Math.random()*0.15+0.03, drift:(Math.random()-0.5)*0.15, alpha:Math.random()*0.35+0.1, hue: Math.random()>0.5?'108,140,224':'139,111,217' }));
+  }
+  initTParticles();
+  function animateTParticles(){
+    tctx.clearRect(0,0,tCanvas.width,tCanvas.height);
+    tParticles.forEach(p => { p.y-=p.speed; p.x+=p.drift; if(p.y<-10)p.y=tCanvas.height+10; if(p.x<-10)p.x=tCanvas.width+10; if(p.x>tCanvas.width+10)p.x=-10; tctx.beginPath(); tctx.arc(p.x,p.y,p.r,0,Math.PI*2); tctx.fillStyle=`rgba(${p.hue},${p.alpha})`; tctx.fill(); });
+    requestAnimationFrame(animateTParticles);
+  }
+  animateTParticles();
+
+  function typeText(text, speed){
+    return new Promise((resolve) => {
+      typeline.innerHTML=''; const cursor=document.createElement('span'); cursor.className='t-cursor'; let i=0;
+      function step(){ if (i<text.length){ typeline.textContent=text.slice(0,i+1); typeline.appendChild(cursor); if(text[i]!==' ')keyClick(); i++; setTimeout(step,(speed||42)+Math.random()*30); } else resolve(); }
+      step();
+    });
+  }
+  function fadeOutText(){ return new Promise((resolve)=>{ gsap.to(typeline,{opacity:0,duration:0.6,onComplete:()=>{typeline.style.opacity=1;resolve();}}); }); }
+  function typeCode(){
+    return new Promise((resolve) => {
+      const codeEl = document.getElementById('t-code'); const plain='print("Hello, World!")'; let i=0;
+      function step(){ if(i<plain.length){ codeEl.textContent=plain.slice(0,i+1); keyClick(); i++; setTimeout(step,35);} else { codeEl.innerHTML='print(<span class="str">"Hello, World!"</span>)'; resolve(); } }
+      step();
+    });
+  }
+  async function runTerminal(){
+    await wait(1600);
+    ensureAudio(); if (actx.state==='suspended') actx.resume().catch(()=>{});
+    started = true; startDrone(58,87);
+    await typeText("Every journey starts with a question...");
+    await wait(1300); await fadeOutText();
+    await typeText("What if I could build something that makes someone's life easier?");
+    await wait(1500); await fadeOutText();
+    typeline.style.minHeight='0'; typeline.textContent='';
+    gsap.to('#t-terminal',{opacity:1,y:0,duration:1.1,ease:'power3.out'});
+    await wait(500); await typeCode(); await wait(400);
+    gsap.to('#t-output',{opacity:1,duration:0.6});
+    gsap.to('#t-ambient',{opacity:1,duration:3,ease:'power2.out'});
+    gsap.to('#t-particles',{opacity:1,duration:3});
+    await wait(1000);
+    gsap.to('#t-cue',{opacity:1,duration:1.2});
+  }
+  runTerminal();
+
+  /* ================================================================
+     SCENE 3 — THE ROOM (built first, so it exists behind the iris)
+     ================================================================ */
+  const rWrap = document.getElementById('r-canvas-wrap');
+  const rScene = new THREE.Scene();
+  rScene.fog = new THREE.FogExp2(0x1b1712, 0.05);
+  const rCamera = new THREE.PerspectiveCamera(45, window.innerWidth/window.innerHeight, 0.1, 100);
+  rCamera.position.set(0.6,0.4,4.2);
+  const rRenderer = new THREE.WebGLRenderer({ antialias:true });
+  rRenderer.setSize(window.innerWidth, window.innerHeight);
+  rRenderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+  rRenderer.setClearColor(0x1b1712);
+  rWrap.appendChild(rRenderer.domElement);
+  window.addEventListener('resize', () => { rCamera.aspect=window.innerWidth/window.innerHeight; rCamera.updateProjectionMatrix(); rRenderer.setSize(window.innerWidth, window.innerHeight); });
+
+  const rFloor = new THREE.Mesh(new THREE.PlaneGeometry(20,20), new THREE.MeshStandardMaterial({ color:0x211b14, roughness:0.9 }));
+  rFloor.rotation.x=-Math.PI/2; rFloor.position.y=-1.4; rScene.add(rFloor);
+  const rWall = new THREE.Mesh(new THREE.PlaneGeometry(20,10), new THREE.MeshStandardMaterial({ color:0x171209, roughness:1 }));
+  rWall.position.set(0,2,-4); rScene.add(rWall);
+
+  const deskMat = new THREE.MeshStandardMaterial({ color:0x3d2b1f, roughness:0.6, metalness:0.1 });
+  const desk = new THREE.Mesh(new THREE.BoxGeometry(2.6,0.08,1.1), deskMat); desk.position.set(0,-0.75,-1.2); rScene.add(desk);
+  [-1.2,1.2].forEach(x => { const leg=new THREE.Mesh(new THREE.BoxGeometry(0.06,0.65,0.06),deskMat); leg.position.set(x,-1.08,-1.6); rScene.add(leg); });
+
+  const laptopBase = new THREE.Mesh(new THREE.BoxGeometry(0.62,0.03,0.42), new THREE.MeshStandardMaterial({ color:0x2a2016, roughness:0.4, metalness:0.4 }));
+  laptopBase.position.set(-0.3,-0.69,-1.15); rScene.add(laptopBase);
+  const laptopScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.58,0.38), new THREE.MeshStandardMaterial({ color:0x2a2016, roughness:0.5 }));
+  laptopScreen.position.set(-0.3,-0.5,-1.34); laptopScreen.rotation.x=-0.35; rScene.add(laptopScreen);
+  const screenGlow = new THREE.Mesh(new THREE.PlaneGeometry(0.52,0.32), new THREE.MeshBasicMaterial({ color:0xe8a855, transparent:true, opacity:0.85 }));
+  screenGlow.position.copy(laptopScreen.position); screenGlow.position.z+=0.002; screenGlow.rotation.copy(laptopScreen.rotation); rScene.add(screenGlow);
+  const laptopLight = new THREE.PointLight(0xe8a855, 1.5, 2.8); laptopLight.position.set(-0.3,-0.55,-1.1); rScene.add(laptopLight);
+
+  const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.045,0.08,16), new THREE.MeshStandardMaterial({ color:0xe8ddc8, roughness:0.3 }));
+  cup.position.set(0.45,-0.67,-1.0); rScene.add(cup);
+
+  const steamCount = 40;
+  const steamGeo = new THREE.BufferGeometry(); const steamPos = new Float32Array(steamCount*3); const steamSeed=[];
+  for (let i=0;i<steamCount;i++){ steamPos[i*3]=0.45+(Math.random()-0.5)*0.06; steamPos[i*3+1]=-0.6+Math.random()*0.5; steamPos[i*3+2]=-1.0+(Math.random()-0.5)*0.06; steamSeed.push(Math.random()*Math.PI*2); }
+  steamGeo.setAttribute('position', new THREE.BufferAttribute(steamPos,3));
+  const steam = new THREE.Points(steamGeo, new THREE.PointsMaterial({ color:0xd8cdb8, size:0.02, transparent:true, opacity:0.25 })); rScene.add(steam);
+
+  const bookColors=[0x4a3624,0x362818,0x523a26];
+  for (let i=0;i<3;i++){ const book=new THREE.Mesh(new THREE.BoxGeometry(0.36,0.045,0.26), new THREE.MeshStandardMaterial({ color:bookColors[i], roughness:0.7 })); book.position.set(1.0,-0.71+i*0.05,-1.35); book.rotation.y=(Math.random()-0.5)*0.15; rScene.add(book); }
+
+  const windowFrame = new THREE.Mesh(new THREE.PlaneGeometry(1.3,1.8), new THREE.MeshStandardMaterial({ color:0x141826, roughness:0.2, metalness:0.1, transparent:true, opacity:0.5 }));
+  windowFrame.position.set(-2.3,0.4,-2.5); windowFrame.rotation.y=0.5; rScene.add(windowFrame);
+  const moonLight = new THREE.PointLight(0x8b6fd9, 0.85, 5); moonLight.position.set(-2.6,1.2,-2.0); rScene.add(moonLight);
+
+  const rainCount = 200;
+  const rainGeo = new THREE.BufferGeometry(); const rainPos = new Float32Array(rainCount*3);
+  for (let i=0;i<rainCount;i++){ rainPos[i*3]=-2.3+(Math.random()-0.5)*1.1; rainPos[i*3+1]=Math.random()*1.8-0.4; rainPos[i*3+2]=-2.5+(Math.random()-0.5)*0.15; }
+  rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos,3));
+  const rain = new THREE.Points(rainGeo, new THREE.PointsMaterial({ color:0x9d8fd9, size:0.012, transparent:true, opacity:0.5 })); rScene.add(rain);
+
+  rScene.add(new THREE.AmbientLight(0x2a2015, 0.65));
+  const rFill = new THREE.DirectionalLight(0x3a2f4a, 0.25); rFill.position.set(2,3,2); rScene.add(rFill);
+
+  const cameraPath = [
+    { p:new THREE.Vector3(0.6,0.4,4.2), l:new THREE.Vector3(0,-0.1,-1) },
+    { p:new THREE.Vector3(0.1,0.1,2.4), l:new THREE.Vector3(-0.2,-0.4,-1.2) },
+    { p:new THREE.Vector3(-0.6,-0.15,1.2), l:new THREE.Vector3(-0.3,-0.55,-1.2) },
+    { p:new THREE.Vector3(-1.4,0.05,0.2), l:new THREE.Vector3(-1.2,-0.2,-1.6) },
+    { p:new THREE.Vector3(-1.9,0.3,-0.6), l:new THREE.Vector3(-2.3,0.4,-2.5) },
+  ];
+  let rScrollProgress = 0;
+  const tmpP = new THREE.Vector3(), tmpL = new THREE.Vector3();
+  function lerpPath(t){
+    const segs=cameraPath.length-1; const scaled=t*segs; const idx=Math.min(Math.floor(scaled),segs-1); const localT=scaled-idx;
+    const a=cameraPath[idx], b=cameraPath[idx+1];
+    tmpP.lerpVectors(a.p,b.p,localT); tmpL.lerpVectors(a.l,b.l,localT);
+    rCamera.position.copy(tmpP); rCamera.lookAt(tmpL);
+  }
+
+  ScrollTrigger.create({ trigger:'#scene-room-wrap', start:'top top', end:'bottom bottom', scrub:1, onUpdate:(self)=>{ rScrollProgress=self.progress; } });
+
+  const rLines = ['r-l1','r-l2','r-l3','r-l4','r-l5'].map(id=>document.getElementById(id));
+  rLines.forEach((el,i) => {
+    const start=i/rLines.length, end=(i+0.8)/rLines.length;
+    ScrollTrigger.create({ trigger:'#scene-room-wrap', start:'top top', end:'bottom bottom', scrub:0.6, onUpdate:(self)=>{
+      const t=self.progress; let o=0; const fadeIn=start, fullStart=start+0.03, fullEnd=end-0.05, fadeOut=end;
+      if (t>=fadeIn && t<=fullStart) o=(t-fadeIn)/(fullStart-fadeIn);
+      else if (t>fullStart && t<fullEnd) o=1;
+      else if (t>=fullEnd && t<=fadeOut) o=1-(t-fullEnd)/(fadeOut-fullEnd);
+      el.style.opacity=Math.max(0,Math.min(1,o));
+    }});
+  });
+
+  let roomActive = true; // active from the start, since it's visible behind the iris
+  ScrollTrigger.create({ trigger:'#scene-room-wrap', start:'top bottom', end:'bottom top', onLeave:()=>roomActive=false, onLeaveBack:()=>roomActive=true });
+
+  // dissolve into the Lab — fog thickens into a veil that matches the Lab's own entrance-veil tone
+  ScrollTrigger.create({ trigger:'#scene-room-wrap', start:'85% bottom', end:'bottom bottom', scrub:1, onUpdate:(self) => {
+    document.getElementById('r-veil').style.opacity = self.progress;
+  }});
+
+  const rClock = new THREE.Clock();
+  function animateRoom(){
+    requestAnimationFrame(animateRoom);
+    const t = rClock.getElapsedTime();
+    lerpPath(rScrollProgress);
+    rCamera.position.x += Math.sin(t*0.15)*0.003; rCamera.position.y += Math.cos(t*0.2)*0.002;
+    const pos = steam.geometry.attributes.position.array;
+    for (let i=0;i<steamCount;i++){ pos[i*3+1]+=0.0016; pos[i*3]+=Math.sin(t+steamSeed[i])*0.0006; if(pos[i*3+1]>-0.15){pos[i*3+1]=-0.63;pos[i*3]=0.45+(Math.random()-0.5)*0.06;} }
+    steam.geometry.attributes.position.needsUpdate = true;
+    const rpos = rain.geometry.attributes.position.array;
+    for (let i=0;i<rainCount;i++){ rpos[i*3+1]-=0.045; if(rpos[i*3+1]<-0.4){rpos[i*3+1]=1.4;rpos[i*3]=-2.3+(Math.random()-0.5)*1.1;} }
+    rain.geometry.attributes.position.needsUpdate = true;
+    const flicker = 0.8+Math.sin(t*3.1)*0.06+Math.sin(t*7.7)*0.03;
+    laptopLight.intensity = 1.5*flicker; screenGlow.material.opacity = 0.75*flicker;
+    rRenderer.render(rScene, rCamera);
+  }
+  animateRoom();
+
+  /* ================================================================
+     SCENE 2 — THE BEGINNING (iris opens over the Room already
+     rendering beneath it — a literal iris-in, per the storyboard)
+     ================================================================ */
+  const iris = document.getElementById('b-iris');
+  const irisGlow = document.getElementById('b-iris-glow');
+  ScrollTrigger.create({
+    trigger: '#scene-beginning-wrap', start:'top top', end:'bottom bottom', scrub:0.8,
+    onUpdate: (self) => {
+      const t = self.progress;
+      const radius = t * 150; // expands well past viewport diagonal, so it fully opens
+      iris.style.clipPath = `circle(${radius}% at 50% 50%)`;
+      // color-temperature warms from cool blue toward amber as the iris opens
+      const coolA = 108, coolB = 140, coolC = 224;
+      const warmA = 232, warmB = 168, warmC = 85;
+      const r = Math.round(coolA + (warmA-coolA)*t);
+      const g = Math.round(coolB + (warmB-coolB)*t);
+      const b = Math.round(coolC + (warmC-coolC)*t);
+      irisGlow.style.background = `radial-gradient(circle at 50% 50%, rgba(${r},${g},${b},0.4) 0%, transparent ${Math.max(4,radius*0.6)}%)`;
+      retune(58 - t*12, 87 - t*18); // drone warms downward slightly as light arrives
+    }
+  });
+
+  ScrollTrigger.refresh();
+})();
+
+  /* ============================================================ THE BUILDER'S LAB ============================================================ */
+(function(){
+
+  const PROJECTS = [
+    { id:'fitcoach', title:'FitCoach AI', category:'AI + Computer Vision', color:0x2dd4bf, milestone:'Milestone 3' },
+    { id:'gesture', title:'Gesture Board', category:'Computer Vision', color:0xc084fc, milestone:'Milestone 4' },
+    { id:'repair', title:'Repair AI', category:'AI Assistant', color:0xffb454, milestone:'Milestone 4' },
+    { id:'resume', title:'AI Resume Builder', category:'AI Productivity', color:0x60a5fa, milestone:'Milestone 4' }
+  ];
+
+  /* ================================================================
+     AUDIO — the Lab's drone sits a half-register above the Room's,
+     per the Sound Design table: "lifted, brighter... signals agency"
+     ================================================================ */
+  let actx=null, muted=false, drone=null;
+  function ensureAudio(){ if(!actx) actx = new (window.AudioContext||window.webkitAudioContext)(); }
+  function startDrone(){
+    if (drone||muted) return;
+    const master=actx.createGain(); master.gain.value=0; master.connect(actx.destination);
+    master.gain.linearRampToValueAtTime(0.028, actx.currentTime+3);
+    const o1=actx.createOscillator(); o1.type='sine'; o1.frequency.value=65;
+    const o2=actx.createOscillator(); o2.type='sine'; o2.frequency.value=98;
+    const filt=actx.createBiquadFilter(); filt.type='lowpass'; filt.frequency.value=320;
+    o1.connect(filt); o2.connect(filt); filt.connect(master); o1.start(); o2.start();
+    drone={master,o1,o2};
+  }
+  function chime(freq){
+    if(!actx||muted) return;
+    const t=actx.currentTime; const o=actx.createOscillator(); const g=actx.createGain();
+    o.type='sine'; o.frequency.value=freq;
+    g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.045,t+0.05); g.gain.exponentialRampToValueAtTime(0.0001,t+0.8);
+    o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t+0.9);
+  }
+  const muteBtn=document.getElementById('mute-btn');
+  const iconOn=document.getElementById('icon-unmuted'); const iconOff=document.getElementById('icon-muted');
+  muteBtn.addEventListener('click', () => {
+    ensureAudio(); if(actx.state==='suspended') actx.resume();
+    muted=!muted; iconOn.style.display=muted?'none':'block'; iconOff.style.display=muted?'block':'none';
+    if(muted&&drone){ drone.master.gain.linearRampToValueAtTime(0,actx.currentTime+0.4); setTimeout(()=>{try{drone.o1.stop();drone.o2.stop();}catch(e){}},500); drone=null; }
+    else if(!muted){ startDrone(); }
+  });
+
+  const glow = document.getElementById('cursor-glow');
+  window.addEventListener('mousemove', (e) => { glow.style.opacity='1'; glow.style.left=e.clientX+'px'; glow.style.top=e.clientY+'px'; });
+
+  /* ================================================================
+     ENTRANCE — a dark-to-light fade, echoing "walking from a dark
+     hallway into a sunlit museum" from the Design Bible's opening note.
+     Triggered when the visitor scrolls into the Lab, not on page load.
+     ================================================================ */
+  ensureAudio();
+  window.addEventListener('pointerdown', () => { if(actx.state==='suspended') actx.resume(); }, { once:true });
+  let labEntered = false;
+  ScrollTrigger.create({ trigger: '#scene-lab', start: 'top 80%', onEnter: () => {
+    if (labEntered) return; labEntered = true;
+    startDrone();
+    gsap.to('#lab-entrance-veil', { opacity:0, duration:2.2, ease:'power2.out', onComplete:()=>{ document.getElementById('lab-entrance-veil').style.display='none'; } });
+    gsap.to('#lab-title', { opacity:0.9, duration:1.4, delay:0.6 });
+  }});
+
+
+  /* ================================================================
+     THREE.JS — THE LAB (bright, gallery-lit, warm)
+     ================================================================ */
+  const wrap = document.getElementById('lab-canvas-wrap');
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2(0xf7f4ee, 0.018); // barely-there haze, just for depth
+  const camera = new THREE.PerspectiveCamera(42, window.innerWidth/window.innerHeight, 0.1, 100);
+  camera.position.set(0, 1.1, 7.5);
+  const renderer = new THREE.WebGLRenderer({ antialias:true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+  renderer.setClearColor(0xf7f4ee);
+  wrap.appendChild(renderer.domElement);
+  window.addEventListener('resize', () => { camera.aspect=window.innerWidth/window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
+
+  // bright, even "gallery" lighting — no dramatic shadow, per the Lighting Bible
+  scene.add(new THREE.AmbientLight(0xfff8ec, 1.0));
+  const sun = new THREE.DirectionalLight(0xfff2dc, 0.55);
+  sun.position.set(3, 8, 4);
+  scene.add(sun);
+
+  // matte warm stone floor, faint reflective quality
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(40,40), new THREE.MeshStandardMaterial({ color:0xece6d8, roughness:0.75, metalness:0.05 }));
+  floor.rotation.x = -Math.PI/2; floor.position.y = -1.3;
+  scene.add(floor);
+  // a very faint darker floor vignette ring beneath the panels for grounding, not a hard grid
+  const floorRing = new THREE.Mesh(new THREE.RingGeometry(2.2, 6.5, 64), new THREE.MeshBasicMaterial({ color:0xdcd3bf, transparent:true, opacity:0.35, side:THREE.DoubleSide }));
+  floorRing.rotation.x = -Math.PI/2; floorRing.position.y = -1.29;
+  scene.add(floorRing);
+
+  const panelGroup = new THREE.Group(); scene.add(panelGroup);
+  const panels = [];
+  PROJECTS.forEach((proj, i) => {
+    const angle = (i/(PROJECTS.length-1) - 0.5) * 1.5;
+    const radius = 4.2;
+    const x = Math.sin(angle)*radius, z = -Math.cos(angle)*radius + 1;
+    const geo = new THREE.PlaneGeometry(1.5, 1.0);
+    const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(proj.color), transparent:true, opacity:0.16, side:THREE.DoubleSide });
+    const panel = new THREE.Mesh(geo, mat);
+    panel.position.set(x, Math.sin(i*1.3)*0.2 + 0.2, z);
+    panel.lookAt(0, 0.3, 5);
+    panelGroup.add(panel);
+
+    const edgeGeo = new THREE.EdgesGeometry(geo);
+    const edgeMat = new THREE.LineBasicMaterial({ color:new THREE.Color(proj.color), transparent:true, opacity:0.85 });
+    panel.add(new THREE.LineSegments(edgeGeo, edgeMat));
+
+    const light = new THREE.PointLight(new THREE.Color(proj.color), 0.5, 3.5);
+    light.position.copy(panel.position);
+    scene.add(light);
+
+    panels.push({ mesh: panel, proj, baseY: panel.position.y, seed: Math.random()*Math.PI*2 });
+  });
+
+  const nodesWrap = document.getElementById('nodes');
+  const nodeEls = PROJECTS.map((proj) => {
+    const el = document.createElement('div'); el.className='node';
+    el.style.color = '#' + proj.color.toString(16).padStart(6,'0');
+    el.innerHTML = `<div class="dot" style="background:${el.style.color}"></div><div class="cat">${proj.category}</div><div class="title">${proj.title}</div>`;
+    el.addEventListener('click', () => selectPanel(proj.id));
+    nodesWrap.appendChild(el);
+    return el;
+  });
+
+  function updateBillboards(){
+    panels.forEach((p,i) => {
+      const vec = p.mesh.position.clone().project(camera);
+      const behind = vec.z > 1;
+      const x = (vec.x*0.5+0.5)*window.innerWidth;
+      const y = (-vec.y*0.5+0.5)*window.innerHeight;
+      nodeEls[i].style.left = x+'px'; nodeEls[i].style.top = (y+75)+'px';
+      nodeEls[i].classList.toggle('hidden', behind || state!=='overview');
+    });
+  }
+
+  /* ================================================================
+     CAMERA — Orbit-Reveal idle, Fly-to-Waypoint on selection
+     (validating the two camera languages this milestone exists to prove)
+     ================================================================ */
+  const OVERVIEW_POS = new THREE.Vector3(0, 1.1, 7.5);
+  const OVERVIEW_LOOK = new THREE.Vector3(0, 0.3, 1);
+  let state = 'overview';
+  const clock = new THREE.Clock();
+
+  const returnBtn = document.getElementById('return-btn');
+  const promptEl = document.getElementById('prompt');
+  const card = document.getElementById('placeholder-card');
+
+  function selectPanel(id){
+    if (state !== 'overview') return;
+    const proj = PROJECTS.find(p => p.id === id);
+    const target = panels.find(p => p.proj.id === id);
+    state = 'transitioning';
+    gsap.to(promptEl, { opacity:0, duration:0.4 });
+
+    const proxy = { x:camera.position.x, y:camera.position.y, z:camera.position.z };
+    const destPos = target.mesh.position.clone().add(new THREE.Vector3(0, 0.15, 1.6));
+    gsap.to(proxy, {
+      x:destPos.x, y:destPos.y, z:destPos.z, duration:1.9, ease:'power3.inOut',
+      onUpdate: () => { camera.position.set(proxy.x, proxy.y, proxy.z); camera.lookAt(target.mesh.position); },
+      onComplete: () => {
+        state = 'atPanel';
+        chime(560);
+        window.openWorldOverlay(id); // hands off to the real, fully-built project world
+      }
+    });
+  }
+  window.labSelectPanel = selectPanel;
+  window.labReturnToOverview = returnToOverview;
+
+  function returnToOverview(){
+    if (state !== 'atPanel') return;
+    state = 'transitioning';
+    gsap.to(card, { opacity:0, duration:0.4 });
+    gsap.to(returnBtn, { opacity:0, duration:0.4, onComplete:()=>{returnBtn.style.pointerEvents='none';} });
+    const proxy = { x:camera.position.x, y:camera.position.y, z:camera.position.z };
+    gsap.to(proxy, {
+      x:OVERVIEW_POS.x, y:OVERVIEW_POS.y, z:OVERVIEW_POS.z, duration:1.9, ease:'power3.inOut',
+      onUpdate: () => { camera.position.set(proxy.x, proxy.y, proxy.z); camera.lookAt(OVERVIEW_LOOK); },
+      onComplete: () => { state='overview'; gsap.to(promptEl,{opacity:0.75,duration:0.6}); }
+    });
+  }
+  returnBtn.addEventListener('click', returnToOverview);
+
+  function animate(){
+    requestAnimationFrame(animate);
+    const t = clock.getElapsedTime();
+
+    if (state === 'overview'){
+      // Orbit-Reveal idle: a slow, gentle side-to-side arc, not a full rotation
+      camera.position.x = Math.sin(t*0.08) * 1.1;
+      camera.position.y = 1.1 + Math.sin(t*0.12) * 0.08;
+      camera.lookAt(OVERVIEW_LOOK);
+    }
+
+    panels.forEach(p => {
+      p.mesh.position.y = p.baseY + Math.sin(t*0.5 + p.seed) * 0.06;
+      p.mesh.material.opacity = 0.14 + Math.sin(t*0.8 + p.seed) * 0.03;
+    });
+
+    updateBillboards();
+    renderer.render(scene, camera);
+  }
+  animate();
+
+  setTimeout(() => { promptEl.style.opacity = 0.75; }, 2600);
+
+})();
+
+  /* ============================================================ EVOLUTION + THE CITY ============================================================ */
+(function(){
+
+  const MILESTONES = [
+    { tag:'HTML', title:'Structure', color:'#6c8ce0', body:'The first shape a builder learns — how to give an idea a skeleton, one that a browser could finally understand.' },
+    { tag:'CSS', title:'Style', color:'#7d99e6', body:"Structure alone wasn't enough. Every skeleton needed light, spacing, and rhythm before it felt like something real." },
+    { tag:'JavaScript', title:'Behavior', color:'#8fa6ea', body:'Static pages became responsive ones. For the first time, an idea could react to a person instead of just sitting there.' },
+    { tag:'React', title:'Systems', color:'#9d9dde', body:"Components taught me to think in systems, not screens — reusable pieces instead of one-off pages." },
+    { tag:'Backend', title:'Foundations', color:'#a68fd9', body:'Every interface needed something to stand on — data, logic, and a server that remembers what the front end forgets.' },
+    { tag:'AI', title:'Intelligence', color:'#b085d9', body:'The tools themselves started becoming collaborators. Not just instruments anymore — something closer to a second pair of hands.' },
+    { tag:'Building Products', title:'Ownership', color:'#8b6fd9', body:"Not just writing code anymore. Shipping things people actually open, use, and come back to." }
+  ];
+
+  /* ================================================================
+     AUDIO
+     ================================================================ */
+  let actx=null, muted=false, drone=null, windLayer=null, started=false;
+  function ensureAudio(){ if(!actx) actx=new (window.AudioContext||window.webkitAudioContext)(); }
+  function noiseBuffer(){ const size=actx.sampleRate*2; const buf=actx.createBuffer(1,size,actx.sampleRate); const d=buf.getChannelData(0); for(let i=0;i<size;i++) d[i]=Math.random()*2-1; return buf; }
+  function startDrone(f1,f2){
+    if(drone||muted) return;
+    const master=actx.createGain(); master.gain.value=0; master.connect(actx.destination);
+    master.gain.linearRampToValueAtTime(0.03, actx.currentTime+3);
+    const o1=actx.createOscillator(); o1.type='sine'; o1.frequency.value=f1;
+    const o2=actx.createOscillator(); o2.type='sine'; o2.frequency.value=f2;
+    const filt=actx.createBiquadFilter(); filt.type='lowpass'; filt.frequency.value=260;
+    o1.connect(filt); o2.connect(filt); filt.connect(master); o1.start(); o2.start();
+    drone={master,o1,o2};
+  }
+  function retune(f1,f2){ if(!drone) return; const t=actx.currentTime; drone.o1.frequency.linearRampToValueAtTime(f1,t+2.5); drone.o2.frequency.linearRampToValueAtTime(f2,t+2.5); }
+  function startWind(){
+    if(windLayer||muted) return;
+    const src=actx.createBufferSource(); src.buffer=noiseBuffer(); src.loop=true;
+    const f=actx.createBiquadFilter(); f.type='bandpass'; f.frequency.value=500; f.Q.value=0.6;
+    const g=actx.createGain(); g.gain.value=0;
+    src.connect(f); f.connect(g); g.connect(actx.destination); src.start();
+    g.gain.linearRampToValueAtTime(0.026, actx.currentTime+2);
+    windLayer={src,gain:g};
+  }
+  function stopWind(){ if(!windLayer) return; windLayer.gain.gain.linearRampToValueAtTime(0, actx.currentTime+0.5); setTimeout(()=>{try{windLayer.src.stop();}catch(e){}},600); windLayer=null; }
+  function chime(freq){
+    if(!actx||muted) return;
+    const t=actx.currentTime; const o=actx.createOscillator(); const g=actx.createGain();
+    o.type='sine'; o.frequency.value=freq;
+    g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.045,t+0.05); g.gain.exponentialRampToValueAtTime(0.0001,t+0.8);
+    o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t+0.9);
+  }
+  const muteBtn=document.getElementById('mute-btn');
+  const iconOn=document.getElementById('icon-unmuted'); const iconOff=document.getElementById('icon-muted');
+  muteBtn.addEventListener('click', () => {
+    ensureAudio(); if(actx.state==='suspended') actx.resume();
+    muted=!muted; iconOn.style.display=muted?'none':'block'; iconOff.style.display=muted?'block':'none';
+    if(muted){ if(drone){drone.master.gain.linearRampToValueAtTime(0,actx.currentTime+0.4); setTimeout(()=>{try{drone.o1.stop();drone.o2.stop();}catch(e){}},500); drone=null;} stopWind(); }
+    else if(started){ startDrone(55,82); }
+  });
+  window.addEventListener('scroll', () => { if(started) return; started=true; ensureAudio(); if(actx.state==='suspended') actx.resume().catch(()=>{}); startDrone(55,82); }, { once:true, passive:true });
+
+  const glow = document.getElementById('cursor-glow');
+  window.addEventListener('mousemove', (e) => { glow.style.opacity='1'; glow.style.left=e.clientX+'px'; glow.style.top=e.clientY+'px'; });
+
+  /* ================================================================
+     EVOLUTION — path build, The Hold camera (no camera at all — 2D)
+     ================================================================ */
+  const trackBg=document.getElementById('ev-track-bg'), trackFg=document.getElementById('ev-track-fg'), dotsG=document.getElementById('ev-dots');
+  const count=MILESTONES.length, H=780, W=90, points=[];
+  for (let i=0;i<count;i++){ const y=(i/(count-1))*(H-40)+20; const x=W/2+(i%2===0?-22:22); points.push({x,y}); }
+  function buildPath(pts){ let d=`M ${pts[0].x} ${pts[0].y}`; for(let i=1;i<pts.length;i++){ const prev=pts[i-1],curr=pts[i]; const midY=(prev.y+curr.y)/2; d+=` C ${prev.x} ${midY}, ${curr.x} ${midY}, ${curr.x} ${curr.y}`; } return d; }
+  const pathD=buildPath(points); trackBg.setAttribute('d',pathD); trackFg.setAttribute('d',pathD);
+  const totalLength=trackFg.getTotalLength(); trackFg.style.strokeDasharray=totalLength; trackFg.style.strokeDashoffset=totalLength;
+  const dotEls = points.map((p,i) => { const c=document.createElementNS('http://www.w3.org/2000/svg','circle'); c.setAttribute('cx',p.x); c.setAttribute('cy',p.y); c.setAttribute('r',6); c.classList.add('ev-dot'); c.style.setProperty('--node-color', MILESTONES[i].color); dotsG.appendChild(c); return c; });
+
+  const infoCol=document.getElementById('ev-info-col');
+  const milestoneEls = MILESTONES.map((m,i) => { const el=document.createElement('div'); el.className='ev-milestone'; el.innerHTML=`<div class="index" style="color:${m.color}">0${i+1} / 0${count}</div><div class="tag">${m.tag}</div><h3>${m.title}</h3><p>${m.body}</p>`; infoCol.appendChild(el); return el; });
+  gsap.set(milestoneEls[0], { opacity:1 });
+
+  const progressCount=document.getElementById('ev-progress-count');
+  let activeIndex=0, lastChimeIndex=-1;
+
+  ScrollTrigger.create({ trigger:'#scene-evolution-wrap', start:'top top', end:'bottom bottom', scrub:0.8, onUpdate:(self) => {
+    const t=self.progress;
+    trackFg.style.strokeDashoffset = totalLength*(1-t);
+    const idx=Math.min(count-1, Math.floor(t*count));
+    dotEls.forEach((d,i) => d.classList.toggle('active', i<=idx));
+    if (idx!==activeIndex){ gsap.to(milestoneEls[activeIndex],{opacity:0,duration:0.4}); gsap.to(milestoneEls[idx],{opacity:1,duration:0.5,delay:0.15}); activeIndex=idx; progressCount.textContent=String(idx+1).padStart(2,'0'); }
+    if (idx!==lastChimeIndex){ chime(440+idx*60); lastChimeIndex=idx; }
+  }});
+
+  // final beat: the last milestone's glow expands to fill the frame — becomes the City's horizon-glow
+  ScrollTrigger.create({ trigger:'#scene-evolution-wrap', start:'92% bottom', end:'bottom bottom', scrub:1, onUpdate:(self) => {
+    const t=self.progress;
+    document.getElementById('ev-expand-glow').style.opacity = t;
+    document.getElementById('ev-expand-glow').style.background = `radial-gradient(circle at 15% 50%, rgba(232,168,85,${0.5+t*0.3}), transparent ${2+t*140}%)`;
+  }});
+
+  /* ================================================================
+     THE CITY — deliberate exception to the light-mode rule
+     ================================================================ */
+  const wrap=document.getElementById('city-canvas-wrap');
+  const scene=new THREE.Scene();
+  scene.fog=new THREE.FogExp2(0x10131f, 0.035);
+  const camera=new THREE.PerspectiveCamera(55, window.innerWidth/window.innerHeight, 0.1, 300);
+  camera.position.set(0,1.4,12);
+  const renderer=new THREE.WebGLRenderer({ antialias:true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+  renderer.setClearColor(0x10131f);
+  wrap.appendChild(renderer.domElement);
+  window.addEventListener('resize', () => { camera.aspect=window.innerWidth/window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
+
+  scene.add(new THREE.AmbientLight(0x1a2040, 0.7));
+  const rim=new THREE.DirectionalLight(0x6c8ce0, 0.5); rim.position.set(5,10,5); scene.add(rim); // cool rim light from above, per the Lighting Bible
+  const violetRim=new THREE.DirectionalLight(0x8b6fd9, 0.35); violetRim.position.set(-5,6,-10); scene.add(violetRim);
+
+  // wet, reflective street — echoing the Room's rain
+  const ground=new THREE.Mesh(new THREE.PlaneGeometry(400,400), new THREE.MeshStandardMaterial({ color:0x0a0d16, roughness:0.25, metalness:0.4 }));
+  ground.rotation.x=-Math.PI/2; ground.position.y=-1; scene.add(ground);
+  const groundReflect=new THREE.Mesh(new THREE.PlaneGeometry(400,400), new THREE.MeshBasicMaterial({ color:0x1a2050, transparent:true, opacity:0.06 }));
+  groundReflect.rotation.x=-Math.PI/2; groundReflect.position.y=-0.99; scene.add(groundReflect);
+
+  const buildingGeo=new THREE.BoxGeometry(1,1,1);
+  const buildingMat=new THREE.MeshStandardMaterial({ color:0x0d1220, roughness:0.5, metalness:0.4, emissive:0x0e1530, emissiveIntensity:0.4 });
+  const ROWS=40, COLS_PER_SIDE=6, STREET_WIDTH=5;
+  const instanceCount=ROWS*COLS_PER_SIDE*2;
+  const buildings=new THREE.InstancedMesh(buildingGeo, buildingMat, instanceCount);
+  const dummy=new THREE.Object3D(); const colorHelper=new THREE.Color(); let idx=0;
+  for (let r=0;r<ROWS;r++){
+    const z=-r*6-4;
+    for (let side=-1; side<=1; side+=2){
+      for (let c=0;c<COLS_PER_SIDE;c++){
+        const x=side*(STREET_WIDTH+c*4.2+Math.random()*1.5);
+        const height=2+Math.random()*10+(c*1.2), width=2+Math.random()*1.4, depth=2+Math.random()*1.4;
+        dummy.position.set(x, height/2-1, z); dummy.scale.set(width,height,depth); dummy.rotation.y=(Math.random()-0.5)*0.05;
+        dummy.updateMatrix(); buildings.setMatrixAt(idx, dummy.matrix);
+        colorHelper.set(Math.random()>0.4 ? 0x141c3a : 0x1e1638);
+        buildings.setColorAt(idx, colorHelper); idx++;
+      }
+    }
+  }
+  buildings.instanceMatrix.needsUpdate=true; if(buildings.instanceColor) buildings.instanceColor.needsUpdate=true;
+  scene.add(buildings);
+
+  // warm and cool window-lights, mixed — per the Environment Design spec
+  const windowGeo=new THREE.PlaneGeometry(0.12,0.12);
+  const windowMat=new THREE.MeshBasicMaterial({ color:0xe8c896, transparent:true, opacity:0.9 });
+  const windowCount=700;
+  const windows=new THREE.InstancedMesh(windowGeo, windowMat, windowCount);
+  const wDummy=new THREE.Object3D(); const wColor=new THREE.Color();
+  for (let i=0;i<windowCount;i++){
+    const r=Math.floor(Math.random()*ROWS), side=Math.random()>0.5?1:-1, c=Math.floor(Math.random()*COLS_PER_SIDE);
+    const x=side*(STREET_WIDTH+c*4.2)+side*(Math.random()>0.5?1.1:-1.1);
+    const z=-r*6-4+(Math.random()-0.5)*2, y=Math.random()*8-0.5;
+    wDummy.position.set(x,y,z); wDummy.rotation.y=side>0?Math.PI/2:-Math.PI/2; wDummy.updateMatrix();
+    windows.setMatrixAt(i, wDummy.matrix);
+    wColor.set(Math.random()>0.55 ? 0xe8c896 : 0x9db8ff); // warm amber or cool blue, mixed
+    windows.setColorAt(i, wColor);
+  }
+  windows.instanceMatrix.needsUpdate=true; if(windows.instanceColor) windows.instanceColor.needsUpdate=true;
+  scene.add(windows);
+
+  const streakCount=120;
+  const streakGeo=new THREE.BufferGeometry();
+  const streakPos=new Float32Array(streakCount*3);
+  for (let i=0;i<streakCount;i++){ streakPos[i*3]=(Math.random()-0.5)*14; streakPos[i*3+1]=Math.random()*6-0.5; streakPos[i*3+2]=-Math.random()*220; }
+  streakGeo.setAttribute('position', new THREE.BufferAttribute(streakPos,3));
+  const streaks=new THREE.Points(streakGeo, new THREE.PointsMaterial({ color:0x9db8ff, size:0.04, transparent:true, opacity:0.5 }));
+  scene.add(streaks);
+
+  const FLIGHT_DISTANCE=220;
+  let scrollProgress=0;
+  ScrollTrigger.create({ trigger:'#scene-city-wrap', start:'top top', end:'bottom bottom', scrub:1, onUpdate:(self)=>{ scrollProgress=self.progress; } });
+
+  const cityLines=['city-l1','city-l2','city-l3','city-l4'].map(id=>document.getElementById(id));
+  cityLines.forEach((el,i) => {
+    const start=i/cityLines.length, end=(i+0.85)/cityLines.length;
+    ScrollTrigger.create({ trigger:'#scene-city-wrap', start:'top top', end:'bottom bottom', scrub:0.6, onUpdate:(self) => {
+      const t=self.progress; let o=0; const fadeIn=start, fullStart=start+0.025, fullEnd=end-0.05, fadeOut=end;
+      if (t>=fadeIn && t<=fullStart) o=(t-fadeIn)/(fullStart-fadeIn);
+      else if (t>fullStart && t<fullEnd) o=1;
+      else if (t>=fullEnd && t<=fadeOut) o=1-(t-fullEnd)/(fadeOut-fullEnd);
+      el.style.opacity=Math.max(0,Math.min(1,o));
+    }});
+  });
+
+  // The Rise + the transformation into stars (fade to the dusk tone, echoing what Milestone 6 will pick up as starfield)
+  ScrollTrigger.create({ trigger:'#scene-city-wrap', start:'75% bottom', end:'bottom bottom', scrub:1, onUpdate:(self) => {
+    document.getElementById('city-veil').style.opacity = self.progress;
+    scene.fog.density = 0.035 + self.progress*0.05;
+  }});
+
+  let cityActive=false;
+  ScrollTrigger.create({ trigger:'#scene-city-wrap', start:'top bottom', end:'bottom top', onEnter:()=>{cityActive=true; startWind(); retune(44,66);}, onEnterBack:()=>{cityActive=true; startWind(); retune(44,66);}, onLeave:()=>{cityActive=false; stopWind();}, onLeaveBack:()=>{cityActive=false; stopWind(); retune(55,82);} });
+
+  const clock=new THREE.Clock();
+  function animate(){
+    requestAnimationFrame(animate);
+    if (!cityActive) return;
+    const t=clock.getElapsedTime();
+    const z=12 - scrollProgress*FLIGHT_DISTANCE;
+    const rise=Math.pow(Math.max(0, scrollProgress-0.75)/0.25, 1.4)*6;
+    camera.position.z=z;
+    camera.position.y=1.4+rise+Math.sin(t*0.2)*0.05;
+    camera.position.x=Math.sin(scrollProgress*Math.PI*3)*0.6 + Math.sin(t*0.1)*0.15;
+    camera.lookAt(camera.position.x*0.6, 1.0+rise*0.3, z-20);
+
+    const pos=streaks.geometry.attributes.position.array;
+    const speed=0.4+scrollProgress*1.2;
+    for (let i=0;i<streakCount;i++){
+      pos[i*3+2]+=speed;
+      if (pos[i*3+2] > camera.position.z+5){ pos[i*3+2]=camera.position.z-200-Math.random()*20; pos[i*3]=camera.position.x+(Math.random()-0.5)*14; pos[i*3+1]=Math.random()*6-0.5; }
+    }
+    streaks.geometry.attributes.position.needsUpdate=true;
+    windowMat.opacity = 0.78+Math.sin(t*2)*0.08;
+
+    renderer.render(scene, camera);
+  }
+  animate();
+
+  ScrollTrigger.refresh();
+})();
+
+  /* ============================================================ FINAL CONSOLE ============================================================ */
+(function(){
+
+  /* ================================================================
+     AUDIO — the widest interval of the whole score, per the Sound
+     Design table: "the sonic exhale"
+     ================================================================ */
+  let actx=null, muted=false, drone=null;
+  function ensureAudio(){ if(!actx) actx=new (window.AudioContext||window.webkitAudioContext)(); }
+  function startDrone(){
+    if(drone||muted) return;
+    const master=actx.createGain(); master.gain.value=0; master.connect(actx.destination);
+    master.gain.linearRampToValueAtTime(0.028, actx.currentTime+4);
+    const o1=actx.createOscillator(); o1.type='sine'; o1.frequency.value=40;
+    const o2=actx.createOscillator(); o2.type='sine'; o2.frequency.value=60; // wide interval — a fifth, not a close harmony
+    const filt=actx.createBiquadFilter(); filt.type='lowpass'; filt.frequency.value=220;
+    o1.connect(filt); o2.connect(filt); filt.connect(master); o1.start(); o2.start();
+    drone={master,o1,o2};
+  }
+  function chime(freq, delay){
+    if(!actx||muted) return;
+    const t=actx.currentTime+(delay||0);
+    const o=actx.createOscillator(); const g=actx.createGain();
+    o.type='sine'; o.frequency.value=freq;
+    g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.04,t+0.05); g.gain.exponentialRampToValueAtTime(0.0001,t+0.7);
+    o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t+0.8);
+  }
+  const muteBtn=document.getElementById('mute-btn');
+  const iconOn=document.getElementById('icon-unmuted'); const iconOff=document.getElementById('icon-muted');
+  muteBtn.addEventListener('click', () => {
+    ensureAudio(); if(actx.state==='suspended') actx.resume();
+    muted=!muted; iconOn.style.display=muted?'none':'block'; iconOff.style.display=muted?'block':'none';
+    if(muted&&drone){ drone.master.gain.linearRampToValueAtTime(0,actx.currentTime+0.4); setTimeout(()=>{try{drone.o1.stop();drone.o2.stop();}catch(e){}},500); drone=null; }
+    else if(!muted){ startDrone(); }
+  });
+
+  const glow=document.getElementById('cursor-glow');
+  window.addEventListener('mousemove', (e) => { glow.style.opacity='1'; glow.style.left=e.clientX+'px'; glow.style.top=e.clientY+'px'; });
+
+  /* ---- entrance: dusk fades into deep space-blue, echoing the City's transformation.
+     Triggered when scrolled into view, not on page load. ---- */
+  ensureAudio();
+  window.addEventListener('pointerdown', () => { if(actx.state==='suspended') actx.resume(); }, { once:true });
+  let consoleEntered = false;
+  ScrollTrigger.create({ trigger: '#scene-console', start: 'top 75%', onEnter: () => {
+    if (consoleEntered) return; consoleEntered = true;
+    startDrone();
+    gsap.to('#cs-entrance-veil', { opacity:0, duration:2.4, ease:'power2.out', onComplete:()=>{ document.getElementById('cs-entrance-veil').style.display='none'; } });
+    bootConsole();
+  }});
+
+
+  /* ================================================================
+     THREE.JS — STARFIELD, warm and cool light finally coexisting
+     ================================================================ */
+  const wrap=document.getElementById('cs-canvas-wrap');
+  const scene=new THREE.Scene();
+  const camera=new THREE.PerspectiveCamera(60, window.innerWidth/window.innerHeight, 0.1, 200);
+  camera.position.z=5;
+  const renderer=new THREE.WebGLRenderer({ antialias:true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+  renderer.setClearColor(0x0d1220);
+  wrap.appendChild(renderer.domElement);
+
+  const starCount=1800;
+  const starGeo=new THREE.BufferGeometry();
+  const starPos=new Float32Array(starCount*3);
+  const starColorArr=new Float32Array(starCount*3);
+  const warmC=new THREE.Color(0xf2ddb8), coolC=new THREE.Color(0xc9d6f7);
+  for (let i=0;i<starCount;i++){
+    starPos[i*3]=(Math.random()-0.5)*80; starPos[i*3+1]=(Math.random()-0.5)*80; starPos[i*3+2]=(Math.random()-0.5)*80-10;
+    const mix = Math.random(); const c = warmC.clone().lerp(coolC, mix); // both temperatures coexist evenly, per the Lighting Bible
+    starColorArr[i*3]=c.r; starColorArr[i*3+1]=c.g; starColorArr[i*3+2]=c.b;
+  }
+  starGeo.setAttribute('position', new THREE.BufferAttribute(starPos,3));
+  starGeo.setAttribute('color', new THREE.BufferAttribute(starColorArr,3));
+  const starMat=new THREE.PointsMaterial({ size:0.06, transparent:true, opacity:0.85, vertexColors:true });
+  const stars=new THREE.Points(starGeo, starMat);
+  scene.add(stars);
+
+  const glowCount=60;
+  const glowGeo=new THREE.BufferGeometry();
+  const glowPos=new Float32Array(glowCount*3);
+  for (let i=0;i<glowCount;i++){ glowPos[i*3]=(Math.random()-0.5)*60; glowPos[i*3+1]=(Math.random()-0.5)*60; glowPos[i*3+2]=(Math.random()-0.5)*40-20; }
+  glowGeo.setAttribute('position', new THREE.BufferAttribute(glowPos,3));
+  const glowField=new THREE.Points(glowGeo, new THREE.PointsMaterial({ color:0x9b86d9, size:0.5, transparent:true, opacity:0.1 }));
+  scene.add(glowField);
+
+  window.addEventListener('resize', () => { camera.aspect=window.innerWidth/window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
+
+  const clock=new THREE.Clock();
+  function animate(){
+    requestAnimationFrame(animate);
+    const t=clock.getElapsedTime();
+    stars.rotation.y=t*0.006; stars.rotation.x=t*0.002; glowField.rotation.y=-t*0.004;
+    starMat.opacity=0.75+Math.sin(t*0.5)*0.08;
+    renderer.render(scene, camera);
+  }
+  animate();
+
+  /* ================================================================
+     CONSOLE POWER-UP SEQUENCE
+     ================================================================ */
+  function wait(ms){ return new Promise(r=>setTimeout(r,ms)); }
+  const STATUS_WORDS=['Learning...','Building...','Improving...','Never Finished.'];
+
+  async function bootConsole(){
+    await wait(700);
+    gsap.to('#console', { opacity:1, y:0, duration:1.2, ease:'power3.out' });
+    await wait(600);
+    const fields=['#f-name','#f-role','#f-mission','#f-objective','#f-level'];
+    for (const sel of fields){ gsap.to(sel, { opacity:1, y:0, duration:0.6, ease:'power2.out' }); chime(500,0); await wait(220); }
+    const quests=document.querySelectorAll('.quest-list li');
+    for (const li of quests){ gsap.to(li, { opacity:1, x:0, duration:0.45, ease:'power2.out' }); chime(620,0); await wait(160); }
+    await wait(200);
+    gsap.to('#f-progress', { opacity:1, y:0, duration:0.6 });
+    gsap.to('#progress-fill', { width:'60%', duration:1.4, ease:'power2.out' }); // stops short of full, on purpose
+    await wait(500);
+    gsap.to('#f-status', { opacity:1, y:0, duration:0.6 });
+    let wordIndex=0;
+    const ticker=document.getElementById('status-ticker'); ticker.textContent=STATUS_WORDS[0];
+    setInterval(() => { wordIndex=(wordIndex+1)%STATUS_WORDS.length; gsap.to(ticker,{opacity:0,duration:0.3,onComplete:()=>{ ticker.textContent=STATUS_WORDS[wordIndex]; gsap.to(ticker,{opacity:1,duration:0.3}); }}); }, 2200);
+    await wait(1000); // a deliberate pause — silence between quests completing and the message arriving
+    gsap.to('#final-message', { opacity:1, duration:1.4, ease:'power2.out' });
+    chime(370,0.1); chime(462,0.35); chime(554,0.6); // widest interval of the whole piece
+    await wait(1200);
+    gsap.to('#cta-wrap', { opacity:1, duration:1 });
+  }
+
+  document.getElementById('cta').addEventListener('click', () => {
+    document.getElementById('scene-lab').scrollIntoView({ behavior: 'smooth' });
+  });
+
+  // hidden easter egg — a warmer, distinct chime and a small personal aside
+  let revealed=false;
+  document.getElementById('console-header').addEventListener('dblclick', () => {
+    if (revealed) return; revealed=true;
+    const note=document.createElement('div');
+    note.textContent='Built scene by scene, in one long conversation — no template.';
+    note.style.cssText='font-family:var(--mono);font-size:0.65rem;letter-spacing:0.08em;color:var(--ink-dim);margin-top:-1.2rem;margin-bottom:1.6rem;opacity:0;';
+    document.getElementById('console-header').insertAdjacentElement('afterend', note);
+    gsap.to(note, { opacity:0.8, duration:0.8 });
+    chime(880, 0);
+  });
+
+})();
+
+  /* ============================================================ FITCOACH AI WORLD (lazy) ============================================================ */
+function initFcWorld(){
+
+  /* ================================================================
+     ENV CONFIG — five stations, each pairing a physical prop with
+     the specific environmental-storytelling beat from the Design
+     Bible (Section 9), not a generic placeholder.
+     ================================================================ */
+  const HOTSPOTS = [
+    {
+      id:'floor', name:'The Floor',
+      pos:new THREE.Vector3(0,0.2,2.4), look:new THREE.Vector3(0,0,0.2), marker:new THREE.Vector3(0,0.3,0.6),
+      beats:[
+        { eyebrow:'The Problem', title:'Nobody is watching your form.', body:"Most people don't have a trainer correcting them mid-set. Bad reps quietly become bad habits, and bad habits become injuries." },
+        { eyebrow:'Why I Wanted to Solve It', title:"A coach that's always there.", body:"I wanted to build something that never gets tired of correcting you — real-time attention, every single rep." }
+      ]
+    },
+    {
+      id:'research', name:'Research Terminal',
+      pos:new THREE.Vector3(-3.2,0.4,0.6), look:new THREE.Vector3(-4.6,0.5,-1.2), marker:new THREE.Vector3(-4.6,0.5,-1.2),
+      beats:[
+        { eyebrow:'Research', title:'What good form actually is.', body:"I studied pose-estimation models and the biomechanics behind common exercises, translating 'correct form' from intuition into measurable joint angles." },
+        { eyebrow:'Planning', title:'Rules before AI.', body:"Every exercise got mapped to a set of angle thresholds first. The feedback loop had to feel instant, so speed shaped every early decision." }
+      ]
+    },
+    {
+      id:'pipeline', name:'Pipeline Core',
+      pos:new THREE.Vector3(3.4,0.6,0.4), look:new THREE.Vector3(4.8,0.8,-1.0), marker:new THREE.Vector3(4.8,0.8,-1.0),
+      beats:[
+        { eyebrow:'Architecture', title:'One pipeline, one frame.', body:"A real-time pose pipeline feeds joint coordinates into a rules engine, which triggers rep counting, form scoring, and voice feedback in the same frame." },
+        { eyebrow:'Development Journey', title:'Pose first, voice last.', body:"I built the pose pipeline first, then exercise recognition, then rep counting, then voice — each layer tested against real reps, not synthetic data." }
+      ]
+    },
+    {
+      id:'console', name:'Trainer Console',
+      pos:new THREE.Vector3(-1.6,0.2,-3.6), look:new THREE.Vector3(-1.0,0.3,-5.2), marker:new THREE.Vector3(-1.0,0.3,-5.2),
+      beats:[
+        { eyebrow:'Challenges Faced', title:'Lighting broke everything first.', body:"Keeping pose detection accurate under bad lighting and odd camera angles took longer to solve than the AI model itself." },
+        { eyebrow:'Final Solution', title:'A coach in your pocket.', body:"FitCoach AI watches you train, counts your reps, and speaks up the moment your form breaks — no wearables required." }
+      ]
+    },
+    {
+      id:'vision', name:'Vision Wall',
+      pos:new THREE.Vector3(2.0,0.5,-4.0), look:new THREE.Vector3(3.6,0.8,-5.6), marker:new THREE.Vector3(3.6,0.8,-5.6),
+      beats:[
+        { eyebrow:'Future Vision', title:'A plan that learns you.', body:"Training plans that adapt week to week, and support for more exercises than any single human coach could ever specialize in." }
+      ]
+    }
+  ];
+  const OVERVIEW_POS = new THREE.Vector3(0,3.2,8.2);
+  const OVERVIEW_LOOK = new THREE.Vector3(0,0.2,-1.5);
+
+  /* ================================================================
+     AUDIO — measured, steady pulse, per the Sound Design table
+     ================================================================ */
+  let actx=null, muted=false;
+  function ensureAudio(){ if(!actx) actx = new (window.AudioContext||window.webkitAudioContext)(); }
+  function tick(freq){
+    if(!actx) return;
+    const t=actx.currentTime; const o=actx.createOscillator(); const g=actx.createGain();
+    o.type='sine'; o.frequency.value=freq;
+    g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.045,t+0.05); g.gain.exponentialRampToValueAtTime(0.0001,t+0.7);
+    o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t+0.8);
+  }
+  window.addEventListener('pointerdown', () => { ensureAudio(); if(actx.state==='suspended') actx.resume(); }, { once:true });
+
+  const glow = document.getElementById('fc-cursor-glow');
+  window.addEventListener('mousemove', (e) => { glow.style.opacity='1'; glow.style.left=e.clientX+'px'; glow.style.top=e.clientY+'px'; });
+
+  /* ---- entrance: fade through black, per Camera Direction table ---- */
+  setTimeout(() => {
+    gsap.to('#fc-entrance-veil', { opacity:0, duration:0.9, ease:'power2.out', onComplete:()=>{ document.getElementById('fc-entrance-veil').style.display='none'; } });
+    gsap.to('#fc-env-label,#fc-env-sub,#fc-text-toggle,#fc-return-btn', { opacity:1, duration:1, delay:0.3 });
+  }, 300);
+
+  /* ================================================================
+     SCENE — bright, clinical, teal-accented
+     ================================================================ */
+  const wrap = document.getElementById('fc-canvas-wrap');
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2(0xf6f7f6, 0.03);
+  const camera = new THREE.PerspectiveCamera(48, window.innerWidth/window.innerHeight, 0.1, 100);
+  camera.position.copy(OVERVIEW_POS); camera.lookAt(OVERVIEW_LOOK);
+  const renderer = new THREE.WebGLRenderer({ antialias:true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+  renderer.setClearColor(0xf6f7f6);
+  wrap.appendChild(renderer.domElement);
+  window.addEventListener('resize', () => { camera.aspect=window.innerWidth/window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
+
+  scene.add(new THREE.AmbientLight(0xffffff, 1.05));
+  const sun = new THREE.DirectionalLight(0xf0fbf8, 0.5); sun.position.set(3,8,4); scene.add(sun);
+
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(30,30), new THREE.MeshStandardMaterial({ color:0xeaeeec, roughness:0.7 }));
+  floor.rotation.x=-Math.PI/2; floor.position.y=-1; scene.add(floor);
+  const platform = new THREE.Mesh(new THREE.CylinderGeometry(2.2,2.2,0.06,48), new THREE.MeshStandardMaterial({ color:0xdfe6e3, roughness:0.5, metalness:0.15 }));
+  platform.position.set(0,-0.97,0.4); scene.add(platform);
+
+  /* ---- helper: a simple low-poly figure (torso/head/limbs) ---- */
+  function buildFigure(color){
+    const g = new THREE.Group();
+    const mat = new THREE.MeshStandardMaterial({ color, roughness:0.4, metalness:0.3, transparent:true, opacity:0.92 });
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.11,16,16), mat); head.position.set(0,0.95,0); g.add(head);
+    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.13,0.4,4,8), mat); torso.position.set(0,0.55,0); g.add(torso);
+    const armL = new THREE.Mesh(new THREE.CapsuleGeometry(0.05,0.38,4,8), mat); armL.position.set(-0.22,0.55,0); armL.rotation.z=0.3; g.add(armL);
+    const armR = new THREE.Mesh(new THREE.CapsuleGeometry(0.05,0.38,4,8), mat); armR.position.set(0.22,0.55,0); armR.rotation.z=-0.3; g.add(armR);
+    const legL = new THREE.Mesh(new THREE.CapsuleGeometry(0.06,0.42,4,8), mat); legL.position.set(-0.1,0.1,0); g.add(legL);
+    const legR = new THREE.Mesh(new THREE.CapsuleGeometry(0.06,0.42,4,8), mat); legR.position.set(0.1,0.1,0); g.add(legR);
+    return { group:g, mat, legL, legR, torso };
+  }
+
+  /* ---- Station 1: THE FLOOR — a static, uncorrected, poor-form figure ---- */
+  const floorFigure = buildFigure(0xc9c2b4);
+  floorFigure.group.position.set(0,0.35,0.6);
+  floorFigure.group.rotation.z = -0.35; // slumped, poor posture
+  floorFigure.torso.rotation.z = -0.4;
+  scene.add(floorFigure.group);
+  const faultMarker = new THREE.Mesh(new THREE.SphereGeometry(0.045,12,12), new THREE.MeshBasicMaterial({ color:0xe2584a }));
+  faultMarker.position.set(0.08,0.28,0.05);
+  floorFigure.group.add(faultMarker);
+  const faultLight = new THREE.PointLight(0xe2584a, 0.7, 2);
+  faultLight.position.set(0.15,0.6,0.7); scene.add(faultLight);
+
+  /* ---- Station 2: RESEARCH TERMINAL — biomechanical diagram panel ---- */
+  const dataCanvas = document.createElement('canvas'); dataCanvas.width=256; dataCanvas.height=320;
+  const dctx = dataCanvas.getContext('2d');
+  const dataTexture = new THREE.CanvasTexture(dataCanvas);
+  function drawDiagramPanel(){
+    dctx.fillStyle='rgba(255,255,255,0.94)'; dctx.fillRect(0,0,256,320);
+    dctx.strokeStyle='rgba(14,125,109,0.5)'; dctx.strokeRect(4,4,248,312);
+    dctx.strokeStyle='rgba(14,125,109,0.35)';
+    // overlapping joint-angle arcs, like biomechanical sketches
+    for (let i=0;i<6;i++){
+      const cx = 40+Math.random()*176, cy = 40+Math.random()*240, r = 18+Math.random()*30;
+      const start = Math.random()*Math.PI, end = start + 0.6+Math.random()*1.4;
+      dctx.beginPath(); dctx.arc(cx,cy,r,start,end); dctx.stroke();
+      dctx.beginPath(); dctx.moveTo(cx,cy); dctx.lineTo(cx+Math.cos(start)*r, cy+Math.sin(start)*r); dctx.stroke();
+      dctx.beginPath(); dctx.moveTo(cx,cy); dctx.lineTo(cx+Math.cos(end)*r, cy+Math.sin(end)*r); dctx.stroke();
+    }
+    dataTexture.needsUpdate = true;
+  }
+  drawDiagramPanel();
+  const panel = new THREE.Mesh(new THREE.PlaneGeometry(1.1,1.4), new THREE.MeshBasicMaterial({ map:dataTexture, transparent:true }));
+  panel.position.set(-4.6,0.6,-1.2); panel.rotation.y=0.5; scene.add(panel);
+  const panelFrame = new THREE.Mesh(new THREE.PlaneGeometry(1.16,1.46), new THREE.MeshStandardMaterial({ color:0xffffff, roughness:0.3, metalness:0.4 }));
+  panelFrame.position.copy(panel.position); panelFrame.position.z -= 0.01; panelFrame.rotation.y = panel.rotation.y; scene.add(panelFrame);
+
+  /* ---- Station 3: PIPELINE CORE — capture -> rules -> voice, flowing light ---- */
+  const pipelineGroup = new THREE.Group(); pipelineGroup.position.set(4.8,0.7,-1.0); scene.add(pipelineGroup);
+  const nodeMat = new THREE.MeshStandardMaterial({ color:0x1fb8a3, roughness:0.3, metalness:0.5, emissive:0x0e7d6d, emissiveIntensity:0.3 });
+  const nodePositions = [[-0.9,0,0],[0,0.3,0],[0.9,0,0]];
+  const pipeNodes = nodePositions.map(p => { const m=new THREE.Mesh(new THREE.OctahedronGeometry(0.16,0), nodeMat); m.position.set(...p); pipelineGroup.add(m); return m; });
+  const pipeLineMat = new THREE.LineBasicMaterial({ color:0x1fb8a3, transparent:true, opacity:0.4 });
+  for (let i=0;i<pipeNodes.length-1;i++){
+    const g = new THREE.BufferGeometry().setFromPoints([pipeNodes[i].position, pipeNodes[i+1].position]);
+    pipelineGroup.add(new THREE.Line(g, pipeLineMat));
+  }
+  const flowCount = 18;
+  const flowGeo = new THREE.BufferGeometry();
+  const flowPos = new Float32Array(flowCount*3);
+  const flowT = Array.from({length:flowCount}, (_,i) => i/flowCount);
+  flowGeo.setAttribute('position', new THREE.BufferAttribute(flowPos,3));
+  const flowPts = new THREE.Points(flowGeo, new THREE.PointsMaterial({ color:0x86efac, size:0.05 }));
+  pipelineGroup.add(flowPts);
+  const pipeLight = new THREE.PointLight(0x1fb8a3, 0.8, 4); pipeLight.position.copy(pipelineGroup.position); scene.add(pipeLight);
+
+  /* ---- Station 4: TRAINER CONSOLE — the coached figure, self-correcting, + waveform ---- */
+  const consoleFigure = buildFigure(0x1fb8a3);
+  consoleFigure.group.position.set(-1.0,0.05,-5.4);
+  scene.add(consoleFigure.group);
+  const consoleGroup = new THREE.Group(); consoleGroup.position.set(-1.0,0.3,-5.2); scene.add(consoleGroup);
+  const deskTop = new THREE.Mesh(new THREE.BoxGeometry(1.4,0.05,0.6), new THREE.MeshStandardMaterial({ color:0xe4e9e6, roughness:0.4, metalness:0.3 }));
+  deskTop.position.y=-0.3; consoleGroup.add(deskTop);
+  const bars = [];
+  for (let i=0;i<9;i++){ const bar=new THREE.Mesh(new THREE.BoxGeometry(0.055,0.18,0.055), new THREE.MeshStandardMaterial({ color:0x1fb8a3, roughness:0.3, metalness:0.4 })); bar.position.set(-0.48+i*0.12,-0.15,0); consoleGroup.add(bar); bars.push(bar); }
+
+  /* ---- Station 5: VISION WALL — ghostly, unfinished future exercises ---- */
+  const wallGroup = new THREE.Group(); wallGroup.position.set(3.6,0.6,-5.6); scene.add(wallGroup);
+  const ghostFigures = [];
+  for (let i=0;i<3;i++){
+    const gf = buildFigure(0x1fb8a3);
+    gf.mat.opacity = 0.16 + i*0.05;
+    gf.group.position.set((i-1)*0.7, 0, 0);
+    gf.group.scale.setScalar(0.75);
+    wallGroup.add(gf.group);
+    ghostFigures.push(gf);
+  }
+
+  /* ---- ambient dust ---- */
+  const dustCount = 50;
+  const dustGeo = new THREE.BufferGeometry(); const dustPos = new Float32Array(dustCount*3);
+  for (let i=0;i<dustCount;i++){ dustPos[i*3]=(Math.random()-0.5)*16; dustPos[i*3+1]=Math.random()*3-0.5; dustPos[i*3+2]=(Math.random()-0.5)*16; }
+  dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos,3));
+  const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({ color:0x1fb8a3, size:0.016, transparent:true, opacity:0.18 }));
+  scene.add(dust);
+
+  /* ================================================================
+     HOTSPOT MARKERS
+     ================================================================ */
+  const hotspotsWrap = document.getElementById('fc-hotspots');
+  const markerEls = HOTSPOTS.map((hs) => {
+    const el = document.createElement('div'); el.className='hotspot';
+    el.innerHTML = `<div class="ring"></div><div class="name">${hs.name}</div>`;
+    el.addEventListener('click', () => goToHotspot(hs.id));
+    hotspotsWrap.appendChild(el); return el;
+  });
+  function updateMarkers(){
+    HOTSPOTS.forEach((hs,i) => {
+      const vec = hs.marker.clone().project(camera);
+      const behind = vec.z > 1;
+      const x = (vec.x*0.5+0.5)*window.innerWidth, y=(-vec.y*0.5+0.5)*window.innerHeight;
+      markerEls[i].style.left=x+'px'; markerEls[i].style.top=y+'px';
+      markerEls[i].classList.toggle('hidden', behind || state!=='overview');
+    });
+  }
+
+  const railWrap = document.getElementById('fc-progress-rail');
+  const railDots = HOTSPOTS.map((hs) => { const d=document.createElement('div'); d.className='dot'; d.addEventListener('click', ()=>goToHotspot(hs.id)); railWrap.appendChild(d); return d; });
+
+  let state='overview', currentHotspot=null, lookYaw=0, lookPitch=0, dragging=false, lastX=0, lastY=0;
+  const beatPanel = document.getElementById('fc-beat-panel');
+  const overviewHint = document.getElementById('fc-overview-hint');
+  const lookHint = document.getElementById('fc-look-hint');
+
+  function renderBeatPanel(hs){
+    beatPanel.innerHTML = hs.beats.map(b => `<div class="eyebrow">${b.eyebrow}</div><h3>${b.title}</h3><p>${b.body}</p>`).join('<div style="height:1.4rem"></div>');
+  }
+
+  function goToHotspot(id){
+    const hs = HOTSPOTS.find(h=>h.id===id);
+    if (!hs || state==='transitioning') return;
+    state='transitioning'; currentHotspot=hs;
+    gsap.to(overviewHint,{opacity:0,duration:0.4});
+    gsap.to(beatPanel,{opacity:0,y:16,duration:0.3});
+    railDots.forEach(d=>d.classList.remove('active'));
+    railDots[HOTSPOTS.indexOf(hs)].classList.add('active');
+    const proxy = { x:camera.position.x, y:camera.position.y, z:camera.position.z };
+    gsap.to(proxy, { x:hs.pos.x, y:hs.pos.y, z:hs.pos.z, duration:1.9, ease:'power3.inOut',
+      onUpdate:()=>{ camera.position.set(proxy.x,proxy.y,proxy.z); camera.lookAt(hs.look); },
+      onComplete:()=>{
+        state='atHotspot'; lookYaw=0; lookPitch=0;
+        renderBeatPanel(hs);
+        gsap.to(beatPanel,{opacity:1,y:0,duration:0.7,delay:0.1});
+        gsap.to(lookHint,{opacity:0.6,duration:0.6,delay:0.3});
+        setTimeout(()=>gsap.to(lookHint,{opacity:0,duration:1}),2600);
+        tick(560 + HOTSPOTS.indexOf(hs)*40);
+      }
+    });
+  }
+
+  document.getElementById('fc-return-btn').addEventListener('click', () => {
+    closeWorldOverlay();
+  });
+
+  renderer.domElement.style.pointerEvents='auto';
+  renderer.domElement.addEventListener('pointerdown', (e) => { if(state!=='atHotspot') return; dragging=true; lastX=e.clientX; lastY=e.clientY; });
+  window.addEventListener('pointermove', (e) => {
+    if(!dragging||state!=='atHotspot') return;
+    const dx=e.clientX-lastX, dy=e.clientY-lastY; lastX=e.clientX; lastY=e.clientY;
+    lookYaw = Math.max(-0.5,Math.min(0.5, lookYaw - dx*0.0025));
+    lookPitch = Math.max(-0.3,Math.min(0.3, lookPitch - dy*0.0025));
+  });
+  window.addEventListener('pointerup', ()=>dragging=false);
+
+  const textToggle = document.getElementById('fc-text-toggle');
+  const textMode = document.getElementById('fc-text-mode');
+  const textInner = document.getElementById('fc-text-mode-inner');
+  let textOpen=false;
+  const ALL_BEATS = HOTSPOTS.flatMap(h=>h.beats);
+  textInner.innerHTML = ALL_BEATS.map(b => `<div class="tbeat"><div class="eyebrow">${b.eyebrow}</div><h3>${b.title}</h3><p>${b.body}</p></div>`).join('');
+  textToggle.addEventListener('click', () => { textOpen=!textOpen; textMode.classList.toggle('open',textOpen); gsap.to(textMode,{opacity:textOpen?1:0,duration:0.5}); });
+
+  const clock = new THREE.Clock();
+  function animate(){
+    requestAnimationFrame(animate);
+    const t = clock.getElapsedTime();
+
+    // pipeline flow: particles travel node-to-node continuously
+    const fp = flowPts.geometry.attributes.position.array;
+    for (let i=0;i<flowCount;i++){
+      flowT[i] = (flowT[i] + 0.006) % 1;
+      const seg = flowT[i] * (pipeNodes.length-1);
+      const idx = Math.min(Math.floor(seg), pipeNodes.length-2);
+      const localT = seg-idx;
+      const a = pipeNodes[idx].position, b = pipeNodes[idx+1].position;
+      fp[i*3] = a.x + (b.x-a.x)*localT;
+      fp[i*3+1] = a.y + (b.y-a.y)*localT + Math.sin(t*3+i)*0.02;
+      fp[i*3+2] = a.z + (b.z-a.z)*localT;
+    }
+    flowPts.geometry.attributes.position.needsUpdate = true;
+    pipeNodes.forEach((n,i) => { n.rotation.y = t*0.4+i; n.rotation.x = t*0.2; });
+
+    // trainer console figure: self-corrects in a loop, red flash -> teal settle
+    const cyclePos = (t*0.4) % (Math.PI*2);
+    const correcting = Math.sin(cyclePos) < -0.6;
+    consoleFigure.torso.rotation.z = correcting ? -0.25 + (cyclePos%1)*0.25 : 0;
+    consoleFigure.mat.color.set(correcting ? 0xe2584a : 0x1fb8a3);
+    bars.forEach((b,i) => { b.scale.y = (0.4+Math.abs(Math.sin(t*3+i*0.7))*0.9); });
+
+    // vision wall: ghost figures drift very slightly, unfinished feel
+    ghostFigures.forEach((gf,i) => { gf.group.position.y = Math.sin(t*0.3+i)*0.05; gf.group.rotation.y = Math.sin(t*0.15+i)*0.1; });
+
+    // dust
+    const dp = dust.geometry.attributes.position.array;
+    for (let i=0;i<dustCount;i++){ dp[i*3+1]+=0.003; if(dp[i*3+1]>2.5) dp[i*3+1]=-0.5; }
+    dust.geometry.attributes.position.needsUpdate = true;
+
+    if (state==='atHotspot' && currentHotspot){
+      camera.position.copy(currentHotspot.pos);
+      camera.lookAt(currentHotspot.look);
+      camera.rotation.y += lookYaw; camera.rotation.x += lookPitch;
+    } else if (state==='overview'){
+      camera.position.x = OVERVIEW_POS.x + Math.sin(t*0.06)*0.6;
+      camera.position.y = OVERVIEW_POS.y + Math.sin(t*0.09)*0.15;
+      camera.lookAt(OVERVIEW_LOOK);
+    }
+    if (Math.random()<0.01) drawDiagramPanel();
+
+    updateMarkers();
+    renderer.render(scene, camera);
+  }
+  animate();
+
+  setTimeout(() => { overviewHint.style.opacity=0.7; }, 1600);
+
+}
+
+  /* ============================================================ GESTURE BOARD WORLD (lazy) ============================================================ */
+function initGbWorld(){
+
+  /* ================================================================
+     ENV CONFIG — five stations, each pairing a physical prop with
+     the specific environmental-storytelling beat from the Design
+     Bible (Section 9), not a generic placeholder.
+     ================================================================ */
+  const HOTSPOTS = [
+    {
+      id:'canvas', name:'Suspended Canvas',
+      pos:new THREE.Vector3(0,0.2,2.4), look:new THREE.Vector3(0,0,0.2), marker:new THREE.Vector3(0,0.3,0.6),
+      beats:[
+        { eyebrow:'The Problem', title:'A barrier between idea and surface.', body:"Touchscreens and styluses sit between you and the canvas. Sometimes you just want to draw in the air." },
+        { eyebrow:'Why I Wanted to Solve It', title:'Can a hand feel like a pen?', body:"I wanted to see if tracking alone — no hardware, no stylus — could feel as natural as picking up a pen." }
+      ]
+    },
+    {
+      id:'capture', name:'Capture Pedestal',
+      pos:new THREE.Vector3(-3.2,0.4,0.6), look:new THREE.Vector3(-4.6,0.5,-1.2), marker:new THREE.Vector3(-4.6,0.5,-1.2),
+      beats:[
+        { eyebrow:'Research', title:'Intuitive versus impressive.', body:"I explored hand-tracking models and studied which gestures feel obvious to a first-time user versus which ones just look good in a demo." },
+        { eyebrow:'Planning', title:'A vocabulary of four gestures.', body:"I mapped a small, memorable gesture set — draw, erase, select color — that wouldn't need a manual to learn." }
+      ]
+    },
+    {
+      id:'trail', name:'Stroke-Trail Core',
+      pos:new THREE.Vector3(3.4,0.6,0.4), look:new THREE.Vector3(4.8,0.8,-1.0), marker:new THREE.Vector3(4.8,0.8,-1.0),
+      beats:[
+        { eyebrow:'Architecture', title:'Fingers become coordinates.', body:"A hand-tracking layer converts finger positions into board coordinates in real time, feeding a canvas renderer with near-zero latency." },
+        { eyebrow:'Development Journey', title:'Tracking, then meaning.', body:"Raw tracking came first, then gesture recognition, then finally the drawing and erasing logic layered on top." }
+      ]
+    },
+    {
+      id:'demo', name:'Live Demo Board',
+      pos:new THREE.Vector3(-1.6,0.2,-3.6), look:new THREE.Vector3(-1.0,0.3,-5.2), marker:new THREE.Vector3(-1.0,0.3,-5.2),
+      beats:[
+        { eyebrow:'Challenges Faced', title:'Smoothing out the jitter.', body:"Keeping strokes smooth while hand tracking naturally jitters frame to frame was the hardest problem in the entire build." },
+        { eyebrow:'Final Solution', title:'A whiteboard with no hardware.', body:"Write, draw, erase, and switch colors — all through gesture, with nothing between your hand and the board." }
+      ]
+    },
+    {
+      id:'future', name:'Future Concepts',
+      pos:new THREE.Vector3(2.0,0.5,-4.0), look:new THREE.Vector3(3.6,0.8,-5.6), marker:new THREE.Vector3(3.6,0.8,-5.6),
+      beats:[
+        { eyebrow:'Future Vision', title:'Beyond one hand, one board.', body:"Multi-hand collaboration, shape recognition, and gesture shortcuts for entire workflows, not just drawing." }
+      ]
+    }
+  ];
+  const OVERVIEW_POS = new THREE.Vector3(0,3.2,8.2);
+  const OVERVIEW_LOOK = new THREE.Vector3(0,0.2,-1.5);
+
+  /* ================================================================
+     AUDIO — measured, steady pulse, per the Sound Design table
+     ================================================================ */
+  let actx=null, muted=false;
+  function ensureAudio(){ if(!actx) actx = new (window.AudioContext||window.webkitAudioContext)(); }
+  function tick(freq){
+    if(!actx) return;
+    const t=actx.currentTime; const o=actx.createOscillator(); const g=actx.createGain();
+    o.type='sine'; o.frequency.value=freq;
+    g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.045,t+0.05); g.gain.exponentialRampToValueAtTime(0.0001,t+0.7);
+    o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t+0.8);
+  }
+  window.addEventListener('pointerdown', () => { ensureAudio(); if(actx.state==='suspended') actx.resume(); }, { once:true });
+
+  const glow = document.getElementById('gb-cursor-glow');
+  window.addEventListener('mousemove', (e) => { glow.style.opacity='1'; glow.style.left=e.clientX+'px'; glow.style.top=e.clientY+'px'; });
+
+  /* ---- entrance: fade through black, per Camera Direction table ---- */
+  setTimeout(() => {
+    gsap.to('#gb-entrance-veil', { opacity:0, duration:0.9, ease:'power2.out', onComplete:()=>{ document.getElementById('gb-entrance-veil').style.display='none'; } });
+    gsap.to('#gb-env-label,#gb-env-sub,#gb-text-toggle,#gb-return-btn', { opacity:1, duration:1, delay:0.3 });
+  }, 300);
+
+  /* ================================================================
+     SCENE — bright, sunlit studio, violet-accented
+     ================================================================ */
+  const wrap = document.getElementById('gb-canvas-wrap');
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2(0xf8f6fb, 0.028);
+  const camera = new THREE.PerspectiveCamera(48, window.innerWidth/window.innerHeight, 0.1, 100);
+  camera.position.copy(OVERVIEW_POS); camera.lookAt(OVERVIEW_LOOK);
+  const renderer = new THREE.WebGLRenderer({ antialias:true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+  renderer.setClearColor(0xf8f6fb);
+  wrap.appendChild(renderer.domElement);
+  window.addEventListener('resize', () => { camera.aspect=window.innerWidth/window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
+
+  scene.add(new THREE.AmbientLight(0xfff7fb, 1.0));
+  const sun = new THREE.DirectionalLight(0xfff0ff, 0.6); sun.position.set(4,7,3); scene.add(sun); // warm studio light shaft
+
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(30,30), new THREE.MeshStandardMaterial({ color:0xf0e9de, roughness:0.7 })); // pale wood tone
+  floor.rotation.x=-Math.PI/2; floor.position.y=-1; scene.add(floor);
+  const platform = new THREE.Mesh(new THREE.CylinderGeometry(2.2,2.2,0.06,48), new THREE.MeshStandardMaterial({ color:0xe6dccb, roughness:0.5, metalness:0.1 }));
+  platform.position.set(0,-0.97,0.4); scene.add(platform);
+
+  /* ---- helper: a simple tracked-hand rig (palm + five fingers) ---- */
+  function buildHand(color, opacity){
+    const g = new THREE.Group();
+    const jointPositions = [
+      [0,0,0],[-0.35,-0.05,0],[-0.55,0.15,0.1],[-0.18,0.28,0],[-0.2,0.58,0.05],
+      [0,0.32,0],[0,0.66,0.05],[0.18,0.28,0],[0.2,0.58,0.05],[0.35,0.12,0],[0.44,0.36,0.05]
+    ];
+    const boneLinks = [[0,1],[1,2],[0,3],[3,4],[0,5],[5,6],[0,7],[7,8],[0,9],[9,10]];
+    const jointMat = new THREE.MeshBasicMaterial({ color, transparent:true, opacity: opacity!==undefined?opacity:0.9 });
+    const joints = jointPositions.map(p => { const m=new THREE.Mesh(new THREE.SphereGeometry(0.04,12,12), jointMat); m.position.set(...p); g.add(m); return m; });
+    const boneMat = new THREE.LineBasicMaterial({ color, transparent:true, opacity:(opacity!==undefined?opacity:0.9)*0.6 });
+    boneLinks.forEach(([a,b]) => { const geo=new THREE.BufferGeometry().setFromPoints([joints[a].position, joints[b].position]); g.add(new THREE.Line(geo, boneMat)); });
+    return { group:g, joints, jointMat, boneMat };
+  }
+
+  /* ---- Station 1: SUSPENDED CANVAS — a stylus, present but untouched ---- */
+  const canvasPlane = new THREE.Mesh(new THREE.PlaneGeometry(1.0,1.3), new THREE.MeshStandardMaterial({ color:0xffffff, roughness:0.3, metalness:0.1, transparent:true, opacity:0.85 }));
+  canvasPlane.position.set(0,0.5,0.4); scene.add(canvasPlane);
+  const canvasFrame = new THREE.Mesh(new THREE.EdgesGeometry(new THREE.PlaneGeometry(1.0,1.3)), new THREE.LineBasicMaterial({ color:0xa855f7, transparent:true, opacity:0.4 }));
+  canvasFrame.position.copy(canvasPlane.position); scene.add(canvasFrame);
+  const stylus = new THREE.Mesh(new THREE.CylinderGeometry(0.012,0.012,0.32,10), new THREE.MeshStandardMaterial({ color:0xd8cfe6, roughness:0.3, metalness:0.5 }));
+  stylus.position.set(0.05,-0.55,0.9); stylus.rotation.z = 1.3; scene.add(stylus);
+  const stylusPedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.14,0.14,0.04,24), new THREE.MeshStandardMaterial({ color:0xe6dccb, roughness:0.6 }));
+  stylusPedestal.position.set(0.05,-0.75,0.9); scene.add(stylusPedestal);
+
+  /* ---- Station 2: CAPTURE PEDESTAL — ghostly discarded gesture trials behind one bright, kept hand ---- */
+  const capturePedestalGroup = new THREE.Group(); capturePedestalGroup.position.set(-4.6,0.5,-1.2); scene.add(capturePedestalGroup);
+  const ghostTrials = [];
+  for (let i=0;i<5;i++){
+    const gh = buildHand(0xa855f7, 0.08 + i*0.02);
+    gh.group.position.set((Math.random()-0.5)*0.3, (Math.random()-0.5)*0.2, (Math.random()-0.5)*0.2);
+    gh.group.rotation.z = (Math.random()-0.5)*0.6;
+    gh.group.scale.setScalar(0.9);
+    capturePedestalGroup.add(gh.group);
+    ghostTrials.push(gh);
+  }
+  const keptHand = buildHand(0x7c3aed, 0.9);
+  capturePedestalGroup.add(keptHand.group);
+
+  /* ---- Station 3: STROKE-TRAIL CORE — a fingertip-to-canvas link, instantaneous pulse ---- */
+  const trailGroup = new THREE.Group(); trailGroup.position.set(4.8,0.7,-1.0); scene.add(trailGroup);
+  const trailHand = buildHand(0xa855f7, 0.9); trailHand.group.position.set(-0.9,0,0); trailHand.group.scale.setScalar(0.85); trailGroup.add(trailHand.group);
+  const trailCanvasNode = new THREE.Mesh(new THREE.PlaneGeometry(0.5,0.7), new THREE.MeshStandardMaterial({ color:0xffffff, roughness:0.3 }));
+  trailCanvasNode.position.set(0.9,0.1,0); trailGroup.add(trailCanvasNode);
+  const linkGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-0.9,0,0), new THREE.Vector3(0.9,0.1,0)]);
+  const linkLine = new THREE.Line(linkGeo, new THREE.LineBasicMaterial({ color:0xa855f7, transparent:true, opacity:0.35 }));
+  trailGroup.add(linkLine);
+  const flowCount = 14;
+  const flowGeo = new THREE.BufferGeometry();
+  const flowPos = new Float32Array(flowCount*3);
+  const flowT = Array.from({length:flowCount}, (_,i) => i/flowCount);
+  flowGeo.setAttribute('position', new THREE.BufferAttribute(flowPos,3));
+  const flowPts = new THREE.Points(flowGeo, new THREE.PointsMaterial({ color:0xe0aaff, size:0.045 }));
+  trailGroup.add(flowPts);
+  const trailLight = new THREE.PointLight(0xa855f7, 0.8, 4); trailLight.position.copy(trailGroup.position); scene.add(trailLight);
+
+  /* ---- Station 4: LIVE DEMO BOARD — an early jagged stroke smoothing into a bright, clean one ---- */
+  const demoBoard = new THREE.Mesh(new THREE.PlaneGeometry(1.3,0.9), new THREE.MeshStandardMaterial({ color:0xffffff, roughness:0.3 }));
+  demoBoard.position.set(-1.0,0.35,-5.35); scene.add(demoBoard);
+  const strokePoints = 24;
+  const strokeGeo = new THREE.BufferGeometry();
+  const strokePos = new Float32Array(strokePoints*3);
+  strokeGeo.setAttribute('position', new THREE.BufferAttribute(strokePos,3));
+  const strokeLine = new THREE.Line(strokeGeo, new THREE.LineBasicMaterial({ color:0x7c3aed, transparent:true, opacity:0.85, linewidth:2 }));
+  strokeLine.position.set(-1.0,0.35,-5.34);
+  scene.add(strokeLine);
+
+  /* ---- Station 5: FUTURE CONCEPTS — a second, fainter hand beginning to appear ---- */
+  const wallGroup = new THREE.Group(); wallGroup.position.set(3.6,0.6,-5.6); scene.add(wallGroup);
+  const mainFutureHand = buildHand(0xa855f7, 0.55); mainFutureHand.group.position.set(-0.3,0,0); wallGroup.add(mainFutureHand.group);
+  const secondFutureHand = buildHand(0xa855f7, 0.18); secondFutureHand.group.position.set(0.7,-0.1,-0.2); secondFutureHand.group.scale.setScalar(0.8); wallGroup.add(secondFutureHand.group);
+
+  /* ---- ambient dust ---- */
+  const dustCount = 50;
+  const dustGeo = new THREE.BufferGeometry(); const dustPos = new Float32Array(dustCount*3);
+  for (let i=0;i<dustCount;i++){ dustPos[i*3]=(Math.random()-0.5)*16; dustPos[i*3+1]=Math.random()*3-0.5; dustPos[i*3+2]=(Math.random()-0.5)*16; }
+  dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos,3));
+  const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({ color:0xa855f7, size:0.016, transparent:true, opacity:0.16 }));
+  scene.add(dust);
+
+  /* ================================================================
+     HOTSPOT MARKERS
+     ================================================================ */
+  const hotspotsWrap = document.getElementById('gb-hotspots');
+  const markerEls = HOTSPOTS.map((hs) => {
+    const el = document.createElement('div'); el.className='hotspot';
+    el.innerHTML = `<div class="ring"></div><div class="name">${hs.name}</div>`;
+    el.addEventListener('click', () => goToHotspot(hs.id));
+    hotspotsWrap.appendChild(el); return el;
+  });
+  function updateMarkers(){
+    HOTSPOTS.forEach((hs,i) => {
+      const vec = hs.marker.clone().project(camera);
+      const behind = vec.z > 1;
+      const x = (vec.x*0.5+0.5)*window.innerWidth, y=(-vec.y*0.5+0.5)*window.innerHeight;
+      markerEls[i].style.left=x+'px'; markerEls[i].style.top=y+'px';
+      markerEls[i].classList.toggle('hidden', behind || state!=='overview');
+    });
+  }
+
+  const railWrap = document.getElementById('gb-progress-rail');
+  const railDots = HOTSPOTS.map((hs) => { const d=document.createElement('div'); d.className='dot'; d.addEventListener('click', ()=>goToHotspot(hs.id)); railWrap.appendChild(d); return d; });
+
+  let state='overview', currentHotspot=null, lookYaw=0, lookPitch=0, dragging=false, lastX=0, lastY=0;
+  const beatPanel = document.getElementById('gb-beat-panel');
+  const overviewHint = document.getElementById('gb-overview-hint');
+  const lookHint = document.getElementById('gb-look-hint');
+
+  function renderBeatPanel(hs){
+    beatPanel.innerHTML = hs.beats.map(b => `<div class="eyebrow">${b.eyebrow}</div><h3>${b.title}</h3><p>${b.body}</p>`).join('<div style="height:1.4rem"></div>');
+  }
+
+  function goToHotspot(id){
+    const hs = HOTSPOTS.find(h=>h.id===id);
+    if (!hs || state==='transitioning') return;
+    state='transitioning'; currentHotspot=hs;
+    gsap.to(overviewHint,{opacity:0,duration:0.4});
+    gsap.to(beatPanel,{opacity:0,y:16,duration:0.3});
+    railDots.forEach(d=>d.classList.remove('active'));
+    railDots[HOTSPOTS.indexOf(hs)].classList.add('active');
+    const proxy = { x:camera.position.x, y:camera.position.y, z:camera.position.z };
+    gsap.to(proxy, { x:hs.pos.x, y:hs.pos.y, z:hs.pos.z, duration:1.9, ease:'power3.inOut',
+      onUpdate:()=>{ camera.position.set(proxy.x,proxy.y,proxy.z); camera.lookAt(hs.look); },
+      onComplete:()=>{
+        state='atHotspot'; lookYaw=0; lookPitch=0;
+        renderBeatPanel(hs);
+        gsap.to(beatPanel,{opacity:1,y:0,duration:0.7,delay:0.1});
+        gsap.to(lookHint,{opacity:0.6,duration:0.6,delay:0.3});
+        setTimeout(()=>gsap.to(lookHint,{opacity:0,duration:1}),2600);
+        tick(560 + HOTSPOTS.indexOf(hs)*40);
+      }
+    });
+  }
+
+  document.getElementById('gb-return-btn').addEventListener('click', () => {
+    closeWorldOverlay();
+  });
+
+  renderer.domElement.style.pointerEvents='auto';
+  renderer.domElement.addEventListener('pointerdown', (e) => { if(state!=='atHotspot') return; dragging=true; lastX=e.clientX; lastY=e.clientY; });
+  window.addEventListener('pointermove', (e) => {
+    if(!dragging||state!=='atHotspot') return;
+    const dx=e.clientX-lastX, dy=e.clientY-lastY; lastX=e.clientX; lastY=e.clientY;
+    lookYaw = Math.max(-0.5,Math.min(0.5, lookYaw - dx*0.0025));
+    lookPitch = Math.max(-0.3,Math.min(0.3, lookPitch - dy*0.0025));
+  });
+  window.addEventListener('pointerup', ()=>dragging=false);
+
+  const textToggle = document.getElementById('gb-text-toggle');
+  const textMode = document.getElementById('gb-text-mode');
+  const textInner = document.getElementById('gb-text-mode-inner');
+  let textOpen=false;
+  const ALL_BEATS = HOTSPOTS.flatMap(h=>h.beats);
+  textInner.innerHTML = ALL_BEATS.map(b => `<div class="tbeat"><div class="eyebrow">${b.eyebrow}</div><h3>${b.title}</h3><p>${b.body}</p></div>`).join('');
+  textToggle.addEventListener('click', () => { textOpen=!textOpen; textMode.classList.toggle('open',textOpen); gsap.to(textMode,{opacity:textOpen?1:0,duration:0.5}); });
+
+  const clock = new THREE.Clock();
+  function animate(){
+    requestAnimationFrame(animate);
+    const t = clock.getElapsedTime();
+
+    // stroke-trail core: particles travel fingertip -> canvas continuously
+    const fp = flowPts.geometry.attributes.position.array;
+    const linkA = new THREE.Vector3(-0.9,0,0), linkB = new THREE.Vector3(0.9,0.1,0);
+    for (let i=0;i<flowCount;i++){
+      flowT[i] = (flowT[i] + 0.012) % 1;
+      fp[i*3] = linkA.x + (linkB.x-linkA.x)*flowT[i];
+      fp[i*3+1] = linkA.y + (linkB.y-linkA.y)*flowT[i] + Math.sin(t*4+i)*0.03;
+      fp[i*3+2] = linkA.z + (linkB.z-linkA.z)*flowT[i];
+    }
+    flowPts.geometry.attributes.position.needsUpdate = true;
+    trailHand.group.rotation.z = Math.sin(t*0.6)*0.08;
+
+    // capture pedestal: the kept hand articulates gently; ghost trials stay still, discarded
+    keptHand.group.rotation.z = Math.sin(t*0.7)*0.1;
+    keptHand.group.position.y = Math.sin(t*0.5)*0.02;
+
+    // live demo board: an early jagged stroke smooths into a clean, bright one, on a loop
+    const cyclePos = (t*0.25) % 1;
+    const sp = strokeLine.geometry.attributes.position.array;
+    const jitterAmount = Math.max(0, 1 - cyclePos*2); // jagged for first half, smooth after
+    for (let i=0;i<strokePoints;i++){
+      const p = i/(strokePoints-1);
+      const x = -0.55 + p*1.1;
+      const y = Math.sin(p*Math.PI*1.6 + t*0.3) * 0.22 + (Math.random()-0.5)*jitterAmount*0.05;
+      sp[i*3]=x; sp[i*3+1]=y; sp[i*3+2]=0;
+    }
+    strokeLine.geometry.attributes.position.needsUpdate = true;
+    strokeLine.material.opacity = 0.4 + (1-jitterAmount)*0.5;
+    strokeLine.material.color.set(jitterAmount>0.5 ? 0xc4b5fd : 0x7c3aed);
+
+    // future concepts: the second, fainter hand slowly gains presence then fades — "beginning to appear"
+    const appear = (Math.sin(t*0.3)+1)/2;
+    secondFutureHand.jointMat.opacity = 0.06 + appear*0.2;
+    secondFutureHand.boneMat.opacity = (0.06 + appear*0.2)*0.6;
+    mainFutureHand.group.rotation.z = Math.sin(t*0.4)*0.1;
+
+    // dust
+    const dp = dust.geometry.attributes.position.array;
+    for (let i=0;i<dustCount;i++){ dp[i*3+1]+=0.003; if(dp[i*3+1]>2.5) dp[i*3+1]=-0.5; }
+    dust.geometry.attributes.position.needsUpdate = true;
+
+    if (state==='atHotspot' && currentHotspot){
+      camera.position.copy(currentHotspot.pos);
+      camera.lookAt(currentHotspot.look);
+      camera.rotation.y += lookYaw; camera.rotation.x += lookPitch;
+    } else if (state==='overview'){
+      camera.position.x = OVERVIEW_POS.x + Math.sin(t*0.06)*0.6;
+      camera.position.y = OVERVIEW_POS.y + Math.sin(t*0.09)*0.15;
+      camera.lookAt(OVERVIEW_LOOK);
+    }
+
+    updateMarkers();
+    renderer.render(scene, camera);
+  }
+  animate();
+
+  setTimeout(() => { overviewHint.style.opacity=0.7; }, 1600);
+
+}
+
+  /* ============================================================ REPAIR AI WORLD (lazy) ============================================================ */
+function initRaWorld(){
+
+  /* ================================================================
+     ENV CONFIG — five stations, each pairing a physical prop with
+     the specific environmental-storytelling beat from the Design
+     Bible (Section 9), not a generic placeholder.
+     ================================================================ */
+  const HOTSPOTS = [
+    {
+      id:'bay', name:'Diagnostic Bay',
+      pos:new THREE.Vector3(0,0.2,2.4), look:new THREE.Vector3(0,0,0.2), marker:new THREE.Vector3(0,0.3,0.6),
+      beats:[
+        { eyebrow:'The Problem', title:'A guess that gets expensive.', body:"When something breaks, most people can't tell a five-minute fix from a serious problem — and a bad guess turns small issues costly." },
+        { eyebrow:'Why I Wanted to Solve It', title:'A technician in your pocket.', body:"I wanted to put real diagnostic knowledge in reach of anyone — something that asks the right questions instead of guessing." }
+      ]
+    },
+    {
+      id:'schematic', name:'Schematic Wall',
+      pos:new THREE.Vector3(-3.2,0.4,0.6), look:new THREE.Vector3(-4.6,0.5,-1.2), marker:new THREE.Vector3(-4.6,0.5,-1.2),
+      beats:[
+        { eyebrow:'Research', title:'How experts actually diagnose.', body:"I studied the sequence real technicians follow — the questions they ask before they ever pick up a tool." },
+        { eyebrow:'Planning', title:'Triage, not answers.', body:"I designed a conversation flow that narrows a problem down step by step, the same way an expert would triage it." }
+      ]
+    },
+    {
+      id:'core', name:'Reasoning Core',
+      pos:new THREE.Vector3(3.4,0.6,0.4), look:new THREE.Vector3(4.8,0.8,-1.0), marker:new THREE.Vector3(4.8,0.8,-1.0),
+      beats:[
+        { eyebrow:'Architecture', title:'Conversation meets reasoning.', body:"A conversational core routes each description through a diagnostic reasoning layer, then surfaces guided steps and preventive tips." },
+        { eyebrow:'Development Journey', title:'Logic before language.', body:"The diagnosis logic came first, then the guided troubleshooting flow, then a conversational interface people would actually want to use." }
+      ]
+    },
+    {
+      id:'fixbay', name:'Fix Bay',
+      pos:new THREE.Vector3(-1.6,0.2,-3.6), look:new THREE.Vector3(-1.0,0.3,-5.2), marker:new THREE.Vector3(-1.0,0.3,-5.2),
+      beats:[
+        { eyebrow:'Challenges Faced', title:'Teaching AI to ask, not assume.', body:"Getting the model to ask clarifying questions instead of jumping to conclusions took real tuning — good technicians ask before they answer." },
+        { eyebrow:'Final Solution', title:'From confusion to a fix.', body:"Repair AI turns 'something's wrong' into a clear diagnosis and a step-by-step repair — no service call required." }
+      ]
+    },
+    {
+      id:'future', name:'Future Wall',
+      pos:new THREE.Vector3(2.0,0.5,-4.0), look:new THREE.Vector3(3.6,0.8,-5.6), marker:new THREE.Vector3(3.6,0.8,-5.6),
+      beats:[
+        { eyebrow:'Future Vision', title:'Diagnosis by sight.', body:"Visual diagnosis from photos and video, and a memory of your devices so every future answer gets sharper." }
+      ]
+    }
+  ];
+  const OVERVIEW_POS = new THREE.Vector3(0,3.2,8.2);
+  const OVERVIEW_LOOK = new THREE.Vector3(0,0.2,-1.5);
+
+  /* ================================================================
+     AUDIO — measured, steady pulse, per the Sound Design table
+     ================================================================ */
+  let actx=null, muted=false;
+  function ensureAudio(){ if(!actx) actx = new (window.AudioContext||window.webkitAudioContext)(); }
+  function tick(freq){
+    if(!actx) return;
+    const t=actx.currentTime; const o=actx.createOscillator(); const g=actx.createGain();
+    o.type='sine'; o.frequency.value=freq;
+    g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.045,t+0.05); g.gain.exponentialRampToValueAtTime(0.0001,t+0.7);
+    o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t+0.8);
+  }
+  window.addEventListener('pointerdown', () => { ensureAudio(); if(actx.state==='suspended') actx.resume(); }, { once:true });
+
+  const glow = document.getElementById('ra-cursor-glow');
+  window.addEventListener('mousemove', (e) => { glow.style.opacity='1'; glow.style.left=e.clientX+'px'; glow.style.top=e.clientY+'px'; });
+
+  /* ---- entrance: fade through black, per Camera Direction table ---- */
+  setTimeout(() => {
+    gsap.to('#ra-entrance-veil', { opacity:0, duration:0.9, ease:'power2.out', onComplete:()=>{ document.getElementById('ra-entrance-veil').style.display='none'; } });
+    gsap.to('#ra-env-label,#ra-env-sub,#ra-text-toggle,#ra-return-btn', { opacity:1, duration:1, delay:0.3 });
+  }, 300);
+
+  /* ================================================================
+     SCENE — bright, warm workshop, amber-accented
+     ================================================================ */
+  const wrap = document.getElementById('ra-canvas-wrap');
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2(0xfaf6ef, 0.03);
+  const camera = new THREE.PerspectiveCamera(48, window.innerWidth/window.innerHeight, 0.1, 100);
+  camera.position.copy(OVERVIEW_POS); camera.lookAt(OVERVIEW_LOOK);
+  const renderer = new THREE.WebGLRenderer({ antialias:true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+  renderer.setClearColor(0xfaf6ef);
+  wrap.appendChild(renderer.domElement);
+  window.addEventListener('resize', () => { camera.aspect=window.innerWidth/window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
+
+  scene.add(new THREE.AmbientLight(0xfff3e2, 1.0));
+  const sun = new THREE.DirectionalLight(0xffe9c9, 0.55); sun.position.set(3,8,4); scene.add(sun);
+  const spot = new THREE.SpotLight(0xe8a24a, 0.6, 8, 0.5, 0.6); spot.position.set(0,3,1); spot.target.position.set(0,0.3,0.6); scene.add(spot); scene.add(spot.target);
+
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(30,30), new THREE.MeshStandardMaterial({ color:0xede4d3, roughness:0.7 })); // warm bench-wood tone
+  floor.rotation.x=-Math.PI/2; floor.position.y=-1; scene.add(floor);
+  const platform = new THREE.Mesh(new THREE.CylinderGeometry(2.2,2.2,0.06,48), new THREE.MeshStandardMaterial({ color:0xdccdaf, roughness:0.5, metalness:0.15 }));
+  platform.position.set(0,-0.97,0.4); scene.add(platform);
+
+  /* ---- Station 1: DIAGNOSTIC BAY — an assembled device with one hidden warning glow ---- */
+  const deviceBody = new THREE.Mesh(new THREE.BoxGeometry(0.42,0.68,0.06), new THREE.MeshStandardMaterial({ color:0x2a2622, roughness:0.35, metalness:0.6, transparent:true, opacity:0.92 }));
+  deviceBody.position.set(0,0.35,0.6); scene.add(deviceBody);
+  const deviceScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.36,0.58), new THREE.MeshBasicMaterial({ color:0xf4ede0, transparent:true, opacity:0.9 }));
+  deviceScreen.position.set(0,0.35,0.634); scene.add(deviceScreen);
+  const warningGlow = new THREE.Mesh(new THREE.SphereGeometry(0.03,12,12), new THREE.MeshBasicMaterial({ color:0xe2584a }));
+  warningGlow.position.set(0.06,0.5,0.61); scene.add(warningGlow); // hidden internal fault, small and easy to miss at first
+  const warningLight = new THREE.PointLight(0xe2584a, 0.6, 1.5); warningLight.position.copy(warningGlow.position); scene.add(warningLight);
+
+  /* ---- Station 2: SCHEMATIC WALL — dense blueprint linework with a slow scan ---- */
+  const dataCanvas = document.createElement('canvas'); dataCanvas.width=256; dataCanvas.height=320;
+  const dctx = dataCanvas.getContext('2d');
+  const dataTexture = new THREE.CanvasTexture(dataCanvas);
+  let scanY = 0;
+  function drawSchematicPanel(){
+    dctx.fillStyle='rgba(250,246,239,0.95)'; dctx.fillRect(0,0,256,320);
+    dctx.strokeStyle='rgba(176,106,30,0.55)'; dctx.strokeRect(4,4,248,312);
+    dctx.strokeStyle='rgba(176,106,30,0.22)';
+    for (let x=20;x<256;x+=22){ dctx.beginPath(); dctx.moveTo(x,4); dctx.lineTo(x,316); dctx.stroke(); }
+    for (let y=20;y<320;y+=22){ dctx.beginPath(); dctx.moveTo(4,y); dctx.lineTo(252,y); dctx.stroke(); }
+    scanY = (scanY+5)%320;
+    const grad = dctx.createLinearGradient(0,scanY-24,0,scanY+24);
+    grad.addColorStop(0,'rgba(232,162,74,0)'); grad.addColorStop(0.5,'rgba(232,162,74,0.4)'); grad.addColorStop(1,'rgba(232,162,74,0)');
+    dctx.fillStyle=grad; dctx.fillRect(4,scanY-24,248,48);
+    dataTexture.needsUpdate = true;
+  }
+  drawSchematicPanel();
+  const panel = new THREE.Mesh(new THREE.PlaneGeometry(1.1,1.4), new THREE.MeshBasicMaterial({ map:dataTexture, transparent:true }));
+  panel.position.set(-4.6,0.6,-1.2); panel.rotation.y=0.5; scene.add(panel);
+  const panelFrame = new THREE.Mesh(new THREE.PlaneGeometry(1.16,1.46), new THREE.MeshStandardMaterial({ color:0xf4ede0, roughness:0.3, metalness:0.4 }));
+  panelFrame.position.copy(panel.position); panelFrame.position.z -= 0.01; panelFrame.rotation.y = panel.rotation.y; scene.add(panelFrame);
+
+  /* ---- Station 3: REASONING CORE — a branching decision tree, one path lighting at a time ---- */
+  const coreGroup = new THREE.Group(); coreGroup.position.set(4.8,0.7,-1.0); scene.add(coreGroup);
+  const treeMat = new THREE.MeshStandardMaterial({ color:0xe8a24a, roughness:0.3, metalness:0.5, emissive:0xb06a1e, emissiveIntensity:0.3 });
+  const treeLayout = [
+    { p:[0,0.6,0], parent:null },
+    { p:[-0.5,0.1,0], parent:0 }, { p:[0.5,0.1,0], parent:0 },
+    { p:[-0.75,-0.4,0], parent:1 }, { p:[-0.25,-0.4,0], parent:1 },
+    { p:[0.25,-0.4,0], parent:2 }, { p:[0.75,-0.4,0], parent:2 }
+  ];
+  const treeNodes = treeLayout.map(n => { const m=new THREE.Mesh(new THREE.OctahedronGeometry(0.1,0), treeMat.clone()); m.position.set(...n.p); coreGroup.add(m); return m; });
+  const treeLines = [];
+  treeLayout.forEach((n,i) => {
+    if (n.parent===null) return;
+    const geo = new THREE.BufferGeometry().setFromPoints([treeNodes[n.parent].position, treeNodes[i].position]);
+    const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color:0xe8a24a, transparent:true, opacity:0.3 }));
+    coreGroup.add(line); treeLines.push({ line, from:n.parent, to:i });
+  });
+  const coreLight = new THREE.PointLight(0xe8a24a, 0.8, 4); coreLight.position.copy(coreGroup.position); scene.add(coreLight);
+
+  /* ---- Station 4: FIX BAY — the same tree, several branches flash then converge to one ---- */
+  const fixGroup = new THREE.Group(); fixGroup.position.set(-1.0,0.15,-5.3); scene.add(fixGroup);
+  const fixMat = new THREE.MeshStandardMaterial({ color:0xe8a24a, roughness:0.3, metalness:0.5, emissive:0xb06a1e, emissiveIntensity:0.25 });
+  const fixNodes = treeLayout.map(n => { const m=new THREE.Mesh(new THREE.OctahedronGeometry(0.08,0), fixMat.clone()); m.position.set(n.p[0]*0.7, n.p[1]*0.7+0.3, n.p[2]); fixGroup.add(m); return m; });
+  const fixLines = [];
+  treeLayout.forEach((n,i) => {
+    if (n.parent===null) return;
+    const geo = new THREE.BufferGeometry().setFromPoints([fixNodes[n.parent].position, fixNodes[i].position]);
+    const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color:0xe8a24a, transparent:true, opacity:0.3 }));
+    fixGroup.add(line); fixLines.push({ line, from:n.parent, to:i });
+  });
+  const deskTop = new THREE.Mesh(new THREE.BoxGeometry(1.4,0.05,0.6), new THREE.MeshStandardMaterial({ color:0xf0e7d8, roughness:0.4, metalness:0.2 }));
+  deskTop.position.set(0,-0.55,0.1); fixGroup.add(deskTop);
+
+  /* ---- Station 5: FUTURE WALL — a second, unlit device silhouette waiting ---- */
+  const wallGroup = new THREE.Group(); wallGroup.position.set(3.6,0.5,-5.6); scene.add(wallGroup);
+  const litDevice = new THREE.Mesh(new THREE.BoxGeometry(0.34,0.54,0.05), new THREE.MeshStandardMaterial({ color:0x2a2622, roughness:0.35, metalness:0.6, transparent:true, opacity:0.7 }));
+  litDevice.position.set(-0.4,0,0); wallGroup.add(litDevice);
+  const unlitDevice = new THREE.Mesh(new THREE.BoxGeometry(0.3,0.5,0.05), new THREE.MeshStandardMaterial({ color:0xc9bfa8, roughness:0.6, transparent:true, opacity:0.22 }));
+  unlitDevice.position.set(0.45,-0.05,-0.15); wallGroup.add(unlitDevice);
+
+  /* ---- ambient dust ---- */
+  const dustCount = 50;
+  const dustGeo = new THREE.BufferGeometry(); const dustPos = new Float32Array(dustCount*3);
+  for (let i=0;i<dustCount;i++){ dustPos[i*3]=(Math.random()-0.5)*16; dustPos[i*3+1]=Math.random()*3-0.5; dustPos[i*3+2]=(Math.random()-0.5)*16; }
+  dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos,3));
+  const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({ color:0xe8a24a, size:0.016, transparent:true, opacity:0.16 }));
+  scene.add(dust);
+
+  /* ================================================================
+     HOTSPOT MARKERS
+     ================================================================ */
+  const hotspotsWrap = document.getElementById('ra-hotspots');
+  const markerEls = HOTSPOTS.map((hs) => {
+    const el = document.createElement('div'); el.className='hotspot';
+    el.innerHTML = `<div class="ring"></div><div class="name">${hs.name}</div>`;
+    el.addEventListener('click', () => goToHotspot(hs.id));
+    hotspotsWrap.appendChild(el); return el;
+  });
+  function updateMarkers(){
+    HOTSPOTS.forEach((hs,i) => {
+      const vec = hs.marker.clone().project(camera);
+      const behind = vec.z > 1;
+      const x = (vec.x*0.5+0.5)*window.innerWidth, y=(-vec.y*0.5+0.5)*window.innerHeight;
+      markerEls[i].style.left=x+'px'; markerEls[i].style.top=y+'px';
+      markerEls[i].classList.toggle('hidden', behind || state!=='overview');
+    });
+  }
+
+  const railWrap = document.getElementById('ra-progress-rail');
+  const railDots = HOTSPOTS.map((hs) => { const d=document.createElement('div'); d.className='dot'; d.addEventListener('click', ()=>goToHotspot(hs.id)); railWrap.appendChild(d); return d; });
+
+  let state='overview', currentHotspot=null, lookYaw=0, lookPitch=0, dragging=false, lastX=0, lastY=0;
+  const beatPanel = document.getElementById('ra-beat-panel');
+  const overviewHint = document.getElementById('ra-overview-hint');
+  const lookHint = document.getElementById('ra-look-hint');
+
+  function renderBeatPanel(hs){
+    beatPanel.innerHTML = hs.beats.map(b => `<div class="eyebrow">${b.eyebrow}</div><h3>${b.title}</h3><p>${b.body}</p>`).join('<div style="height:1.4rem"></div>');
+  }
+
+  function goToHotspot(id){
+    const hs = HOTSPOTS.find(h=>h.id===id);
+    if (!hs || state==='transitioning') return;
+    state='transitioning'; currentHotspot=hs;
+    gsap.to(overviewHint,{opacity:0,duration:0.4});
+    gsap.to(beatPanel,{opacity:0,y:16,duration:0.3});
+    railDots.forEach(d=>d.classList.remove('active'));
+    railDots[HOTSPOTS.indexOf(hs)].classList.add('active');
+    const proxy = { x:camera.position.x, y:camera.position.y, z:camera.position.z };
+    gsap.to(proxy, { x:hs.pos.x, y:hs.pos.y, z:hs.pos.z, duration:1.9, ease:'power3.inOut',
+      onUpdate:()=>{ camera.position.set(proxy.x,proxy.y,proxy.z); camera.lookAt(hs.look); },
+      onComplete:()=>{
+        state='atHotspot'; lookYaw=0; lookPitch=0;
+        renderBeatPanel(hs);
+        gsap.to(beatPanel,{opacity:1,y:0,duration:0.7,delay:0.1});
+        gsap.to(lookHint,{opacity:0.6,duration:0.6,delay:0.3});
+        setTimeout(()=>gsap.to(lookHint,{opacity:0,duration:1}),2600);
+        tick(560 + HOTSPOTS.indexOf(hs)*40);
+      }
+    });
+  }
+
+  document.getElementById('ra-return-btn').addEventListener('click', () => {
+    closeWorldOverlay();
+  });
+
+  renderer.domElement.style.pointerEvents='auto';
+  renderer.domElement.addEventListener('pointerdown', (e) => { if(state!=='atHotspot') return; dragging=true; lastX=e.clientX; lastY=e.clientY; });
+  window.addEventListener('pointermove', (e) => {
+    if(!dragging||state!=='atHotspot') return;
+    const dx=e.clientX-lastX, dy=e.clientY-lastY; lastX=e.clientX; lastY=e.clientY;
+    lookYaw = Math.max(-0.5,Math.min(0.5, lookYaw - dx*0.0025));
+    lookPitch = Math.max(-0.3,Math.min(0.3, lookPitch - dy*0.0025));
+  });
+  window.addEventListener('pointerup', ()=>dragging=false);
+
+  const textToggle = document.getElementById('ra-text-toggle');
+  const textMode = document.getElementById('ra-text-mode');
+  const textInner = document.getElementById('ra-text-mode-inner');
+  let textOpen=false;
+  const ALL_BEATS = HOTSPOTS.flatMap(h=>h.beats);
+  textInner.innerHTML = ALL_BEATS.map(b => `<div class="tbeat"><div class="eyebrow">${b.eyebrow}</div><h3>${b.title}</h3><p>${b.body}</p></div>`).join('');
+  textToggle.addEventListener('click', () => { textOpen=!textOpen; textMode.classList.toggle('open',textOpen); gsap.to(textMode,{opacity:textOpen?1:0,duration:0.5}); });
+
+  const clock = new THREE.Clock();
+  function animate(){
+    requestAnimationFrame(animate);
+    const t = clock.getElapsedTime();
+
+    // diagnostic bay: the hidden warning glow pulses, easy to miss, exactly as designed
+    warningGlow.scale.setScalar(1+Math.sin(t*2.4)*0.3);
+    warningLight.intensity = 0.4+Math.sin(t*2.4)*0.25;
+    deviceBody.rotation.y = Math.sin(t*0.15)*0.06;
+
+    // reasoning core: a single path lights up, root to one leaf, then resets — a decision being made
+    const corePhase = (t*0.25) % 1;
+    const activeLeaf = 3 + Math.floor(corePhase*4) % 4; // cycles through the four leaf nodes
+    const pathLit = corePhase < 0.85;
+    treeNodes.forEach((n,i) => { n.material.emissiveIntensity = (i===0 || i===activeLeaf-1 || i===activeLeaf) && pathLit ? 0.9 : 0.25; n.rotation.y = t*0.3+i; });
+    treeLines.forEach(({line,from,to}) => { line.material.opacity = (pathLit && (to===activeLeaf || (to< 3 && activeLeaf>=3))) ? 0.75 : 0.25; });
+
+    // fix bay: several branches flash together, then narrow to one — "asking clarifying questions"
+    const fixPhase = (t*0.3) % 1;
+    const converging = fixPhase > 0.5;
+    fixNodes.forEach((n,i) => {
+      if (i===0) { n.material.emissiveIntensity = 0.6; return; }
+      const active = converging ? (i===4) : true; // narrows down to node index 4 specifically
+      n.material.emissiveIntensity = active ? 0.85 : 0.15;
+    });
+    fixLines.forEach(({line,to}) => { line.material.opacity = converging ? (to===4?0.8:0.1) : 0.5; });
+
+    // dust
+    const dp = dust.geometry.attributes.position.array;
+    for (let i=0;i<dustCount;i++){ dp[i*3+1]+=0.003; if(dp[i*3+1]>2.5) dp[i*3+1]=-0.5; }
+    dust.geometry.attributes.position.needsUpdate = true;
+
+    if (state==='atHotspot' && currentHotspot){
+      camera.position.copy(currentHotspot.pos);
+      camera.lookAt(currentHotspot.look);
+      camera.rotation.y += lookYaw; camera.rotation.x += lookPitch;
+    } else if (state==='overview'){
+      camera.position.x = OVERVIEW_POS.x + Math.sin(t*0.06)*0.6;
+      camera.position.y = OVERVIEW_POS.y + Math.sin(t*0.09)*0.15;
+      camera.lookAt(OVERVIEW_LOOK);
+    }
+    if (Math.random()<0.02) drawSchematicPanel();
+
+    updateMarkers();
+    renderer.render(scene, camera);
+  }
+  animate();
+
+  setTimeout(() => { overviewHint.style.opacity=0.7; }, 1600);
+
+}
+
+  /* ============================================================ AI RESUME BUILDER WORLD (lazy) ============================================================ */
+function initRbWorld(){
+
+  /* ================================================================
+     ENV CONFIG — five stations, each pairing a physical prop with
+     the specific environmental-storytelling beat from the Design
+     Bible (Section 9), not a generic placeholder.
+     ================================================================ */
+  const HOTSPOTS = [
+    {
+      id:'stack', name:'Document Stack',
+      pos:new THREE.Vector3(0,0.2,2.4), look:new THREE.Vector3(0,0,0.2), marker:new THREE.Vector3(0,0.3,0.6),
+      beats:[
+        { eyebrow:'The Problem', title:'Two readers, one document.', body:"A great resume has to satisfy an ATS parser and a human reader at once — and most people can't write for both." },
+        { eyebrow:'Why I Wanted to Solve It', title:'Confidence, not anxiety.', body:"I wanted to remove the dread of resume-writing and replace it with a guided, confidence-building process." }
+      ]
+    },
+    {
+      id:'parsing', name:'Parsing Terminal',
+      pos:new THREE.Vector3(-3.2,0.4,0.6), look:new THREE.Vector3(-4.6,0.5,-1.2), marker:new THREE.Vector3(-4.6,0.5,-1.2),
+      beats:[
+        { eyebrow:'Research', title:'What gets parsed, what gets read.', body:"I studied what ATS systems actually parse for, and what recruiters skim for in the first six seconds." },
+        { eyebrow:'Planning', title:'Structure first, voice second.', body:"I designed a content flow that keeps formatting clean and machine-readable while still sounding like a real person." }
+      ]
+    },
+    {
+      id:'templates', name:'Template Wall',
+      pos:new THREE.Vector3(3.4,0.6,0.4), look:new THREE.Vector3(4.8,0.8,-1.0), marker:new THREE.Vector3(4.8,0.8,-1.0),
+      beats:[
+        { eyebrow:'Architecture', title:'AI drafts, templates protect.', body:"An AI content layer drafts and refines each section, feeding into a template engine that guarantees ATS-safe formatting on export." },
+        { eyebrow:'Development Journey', title:'Format that never breaks.', body:"The template system came first to lock in structure, then AI content generation layered on top without ever breaking formatting." }
+      ]
+    },
+    {
+      id:'export', name:'Export Bay',
+      pos:new THREE.Vector3(-1.6,0.2,-3.6), look:new THREE.Vector3(-1.0,0.3,-5.2), marker:new THREE.Vector3(-1.0,0.3,-5.2),
+      beats:[
+        { eyebrow:'Challenges Faced', title:'Sounding human, not generic.', body:"Balancing AI-generated language that still felt personal — not generic — took more iteration than the formatting logic ever did." },
+        { eyebrow:'Final Solution', title:'A resume that writes with you.', body:"Every template stays ATS-friendly, content drafts itself alongside you, and export goes straight to a polished PDF." }
+      ]
+    },
+    {
+      id:'future', name:'Future Wall',
+      pos:new THREE.Vector3(2.0,0.5,-4.0), look:new THREE.Vector3(3.6,0.8,-5.6), marker:new THREE.Vector3(3.6,0.8,-5.6),
+      beats:[
+        { eyebrow:'Future Vision', title:'A resume that targets the job.', body:"Automatic tailoring to a specific posting, and tracking which versions actually turn into interviews." }
+      ]
+    }
+  ];
+  const OVERVIEW_POS = new THREE.Vector3(0,3.2,8.2);
+  const OVERVIEW_LOOK = new THREE.Vector3(0,0.2,-1.5);
+
+  /* ================================================================
+     AUDIO — measured, steady pulse, per the Sound Design table
+     ================================================================ */
+  let actx=null, muted=false;
+  function ensureAudio(){ if(!actx) actx = new (window.AudioContext||window.webkitAudioContext)(); }
+  function tick(freq){
+    if(!actx) return;
+    const t=actx.currentTime; const o=actx.createOscillator(); const g=actx.createGain();
+    o.type='sine'; o.frequency.value=freq;
+    g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.045,t+0.05); g.gain.exponentialRampToValueAtTime(0.0001,t+0.7);
+    o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t+0.8);
+  }
+  window.addEventListener('pointerdown', () => { ensureAudio(); if(actx.state==='suspended') actx.resume(); }, { once:true });
+
+  const glow = document.getElementById('rb-cursor-glow');
+  window.addEventListener('mousemove', (e) => { glow.style.opacity='1'; glow.style.left=e.clientX+'px'; glow.style.top=e.clientY+'px'; });
+
+  /* ---- entrance: fade through black, per Camera Direction table ---- */
+  setTimeout(() => {
+    gsap.to('#rb-entrance-veil', { opacity:0, duration:0.9, ease:'power2.out', onComplete:()=>{ document.getElementById('rb-entrance-veil').style.display='none'; } });
+    gsap.to('#rb-env-label,#rb-env-sub,#rb-text-toggle,#rb-return-btn', { opacity:1, duration:1, delay:0.3 });
+  }, 300);
+
+  /* ================================================================
+     SCENE — the calmest world: near-white, minimal, shadowless
+     ================================================================ */
+  const wrap = document.getElementById('rb-canvas-wrap');
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2(0xfafbfd, 0.022);
+  const camera = new THREE.PerspectiveCamera(50, window.innerWidth/window.innerHeight, 0.1, 100); // slightly longer lens, calmer compression
+  camera.position.copy(OVERVIEW_POS); camera.lookAt(OVERVIEW_LOOK);
+  const renderer = new THREE.WebGLRenderer({ antialias:true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+  renderer.setClearColor(0xfafbfd);
+  wrap.appendChild(renderer.domElement);
+  window.addEventListener('resize', () => { camera.aspect=window.innerWidth/window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
+
+  scene.add(new THREE.AmbientLight(0xffffff, 1.15)); // almost shadowless, per the Lighting Bible
+  const sun = new THREE.DirectionalLight(0xffffff, 0.3); sun.position.set(2,6,4); scene.add(sun);
+
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(30,30), new THREE.MeshStandardMaterial({ color:0xf1f2f5, roughness:0.6 })); // pale stone
+  floor.rotation.x=-Math.PI/2; floor.position.y=-1; scene.add(floor);
+  const platform = new THREE.Mesh(new THREE.CylinderGeometry(2.2,2.2,0.06,48), new THREE.MeshStandardMaterial({ color:0xe9ebf0, roughness:0.5, metalness:0.05 }));
+  platform.position.set(0,-0.97,0.4); scene.add(platform);
+
+  /* ---- Station 1: DOCUMENT STACK — two overlapping, misaligned sheets: machine vs. human ---- */
+  const sheetMachine = new THREE.Mesh(new THREE.PlaneGeometry(0.62,0.82), new THREE.MeshStandardMaterial({ color:0xffffff, roughness:0.3, transparent:true, opacity:0.95, side:THREE.DoubleSide }));
+  sheetMachine.position.set(-0.05,0.4,0.65); sheetMachine.rotation.z = -0.09; scene.add(sheetMachine);
+  const sheetHuman = new THREE.Mesh(new THREE.PlaneGeometry(0.62,0.82), new THREE.MeshStandardMaterial({ color:0xffffff, roughness:0.3, transparent:true, opacity:0.95, side:THREE.DoubleSide }));
+  sheetHuman.position.set(0.05,0.42,0.63); sheetHuman.rotation.z = 0.07; scene.add(sheetHuman);
+  const sheetEdgeA = new THREE.Mesh(new THREE.EdgesGeometry(new THREE.PlaneGeometry(0.62,0.82)), new THREE.LineBasicMaterial({ color:0x4f8fe0, transparent:true, opacity:0.4 }));
+  sheetEdgeA.position.copy(sheetMachine.position); sheetEdgeA.rotation.z = sheetMachine.rotation.z; scene.add(sheetEdgeA);
+  const sheetEdgeB = new THREE.Mesh(new THREE.EdgesGeometry(new THREE.PlaneGeometry(0.62,0.82)), new THREE.LineBasicMaterial({ color:0x2f5fa8, transparent:true, opacity:0.4 }));
+  sheetEdgeB.position.copy(sheetHuman.position); sheetEdgeB.rotation.z = sheetHuman.rotation.z; scene.add(sheetEdgeB);
+
+  /* ---- Station 2: PARSING TERMINAL — a clean, structured readout ---- */
+  const dataCanvas = document.createElement('canvas'); dataCanvas.width=256; dataCanvas.height=320;
+  const dctx = dataCanvas.getContext('2d');
+  const dataTexture = new THREE.CanvasTexture(dataCanvas);
+  function drawParsingPanel(){
+    dctx.fillStyle='rgba(255,255,255,0.97)'; dctx.fillRect(0,0,256,320);
+    dctx.strokeStyle='rgba(47,95,168,0.45)'; dctx.strokeRect(4,4,248,312);
+    dctx.fillStyle='rgba(79,143,224,0.55)';
+    dctx.fillRect(20,24,90,10);
+    for (let i=0;i<11;i++){
+      const w = i%4===3 ? 140 : 210;
+      dctx.fillStyle = `rgba(79,143,224,${0.3+(i%3)*0.1})`;
+      dctx.fillRect(20, 54+i*22, w, 5);
+    }
+    dataTexture.needsUpdate = true;
+  }
+  drawParsingPanel();
+  const panel = new THREE.Mesh(new THREE.PlaneGeometry(1.1,1.4), new THREE.MeshBasicMaterial({ map:dataTexture, transparent:true }));
+  panel.position.set(-4.6,0.6,-1.2); panel.rotation.y=0.5; scene.add(panel);
+  const panelFrame = new THREE.Mesh(new THREE.PlaneGeometry(1.16,1.46), new THREE.MeshStandardMaterial({ color:0xffffff, roughness:0.3 }));
+  panelFrame.position.copy(panel.position); panelFrame.position.z -= 0.01; panelFrame.rotation.y = panel.rotation.y; scene.add(panelFrame);
+
+  /* ---- Station 3: TEMPLATE WALL — the moment misaligned sheets merge into one aligned sheet ---- */
+  const mergeGroup = new THREE.Group(); mergeGroup.position.set(4.8,0.7,-1.0); scene.add(mergeGroup);
+  const mergeSheetA = new THREE.Mesh(new THREE.PlaneGeometry(0.55,0.75), new THREE.MeshStandardMaterial({ color:0xffffff, roughness:0.3, transparent:true, opacity:0.95, side:THREE.DoubleSide }));
+  mergeGroup.add(mergeSheetA);
+  const mergeSheetB = new THREE.Mesh(new THREE.PlaneGeometry(0.55,0.75), new THREE.MeshStandardMaterial({ color:0xffffff, roughness:0.3, transparent:true, opacity:0.95, side:THREE.DoubleSide }));
+  mergeGroup.add(mergeSheetB);
+  const mergeGlow = new THREE.Mesh(new THREE.PlaneGeometry(0.6,0.8), new THREE.MeshBasicMaterial({ color:0x4f8fe0, transparent:true, opacity:0 }));
+  mergeGroup.add(mergeGlow);
+
+  /* ---- Station 4: EXPORT BAY — greyed generic text sharpening into specific, human language ---- */
+  const exportCanvas = document.createElement('canvas'); exportCanvas.width=256; exportCanvas.height=320;
+  const ectx = exportCanvas.getContext('2d');
+  const exportTexture = new THREE.CanvasTexture(exportCanvas);
+  function drawExportPanel(sharpness){
+    ectx.fillStyle='rgba(255,255,255,0.97)'; ectx.fillRect(0,0,256,320);
+    ectx.strokeStyle='rgba(47,95,168,0.4)'; ectx.strokeRect(4,4,248,312);
+    const blur = (1-sharpness)*6;
+    ectx.filter = blur>0.3 ? `blur(${blur}px)` : 'none';
+    ectx.fillStyle = `rgba(60,66,80,${0.25+sharpness*0.45})`;
+    for (let i=0;i<11;i++){ ectx.fillRect(20, 30+i*24, 200-(1-sharpness)*40, 6); }
+    ectx.filter = 'none';
+    exportTexture.needsUpdate = true;
+  }
+  drawExportPanel(0.3);
+  const exportPanel = new THREE.Mesh(new THREE.PlaneGeometry(1.0,1.25), new THREE.MeshBasicMaterial({ map:exportTexture, transparent:true }));
+  exportPanel.position.set(-1.0,0.4,-5.3); scene.add(exportPanel);
+  const exportBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.02,0.02,1.4,8,1,true), new THREE.MeshBasicMaterial({ color:0x4f8fe0, transparent:true, opacity:0.3, side:THREE.DoubleSide }));
+  exportBeam.position.set(-1.0,0.5,-5.15); scene.add(exportBeam);
+
+  /* ---- Station 5: FUTURE WALL — a faint, not-yet-formed job-posting outline ---- */
+  const wallGroup = new THREE.Group(); wallGroup.position.set(3.6,0.5,-5.6); scene.add(wallGroup);
+  const templateCard = new THREE.Mesh(new THREE.PlaneGeometry(0.5,0.68), new THREE.MeshStandardMaterial({ color:0xffffff, roughness:0.3, transparent:true, opacity:0.85 }));
+  templateCard.position.set(-0.4,0,0); wallGroup.add(templateCard);
+  const jobGhost = new THREE.Mesh(new THREE.PlaneGeometry(0.46,0.62), new THREE.MeshBasicMaterial({ color:0x4f8fe0, transparent:true, opacity:0.08, side:THREE.DoubleSide }));
+  jobGhost.position.set(0.42,-0.05,-0.1); wallGroup.add(jobGhost);
+  const jobGhostEdge = new THREE.Mesh(new THREE.EdgesGeometry(new THREE.PlaneGeometry(0.46,0.62)), new THREE.LineBasicMaterial({ color:0x4f8fe0, transparent:true, opacity:0.15 }));
+  jobGhostEdge.position.copy(jobGhost.position); wallGroup.add(jobGhostEdge);
+
+  /* ---- ambient dust — sparse, per the "deliberately quietest" note ---- */
+  const dustCount = 30;
+  const dustGeo = new THREE.BufferGeometry(); const dustPos = new Float32Array(dustCount*3);
+  for (let i=0;i<dustCount;i++){ dustPos[i*3]=(Math.random()-0.5)*16; dustPos[i*3+1]=Math.random()*3-0.5; dustPos[i*3+2]=(Math.random()-0.5)*16; }
+  dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos,3));
+  const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({ color:0x4f8fe0, size:0.014, transparent:true, opacity:0.12 }));
+  scene.add(dust);
+
+  /* ================================================================
+     HOTSPOT MARKERS
+     ================================================================ */
+  const hotspotsWrap = document.getElementById('rb-hotspots');
+  const markerEls = HOTSPOTS.map((hs) => {
+    const el = document.createElement('div'); el.className='hotspot';
+    el.innerHTML = `<div class="ring"></div><div class="name">${hs.name}</div>`;
+    el.addEventListener('click', () => goToHotspot(hs.id));
+    hotspotsWrap.appendChild(el); return el;
+  });
+  function updateMarkers(){
+    HOTSPOTS.forEach((hs,i) => {
+      const vec = hs.marker.clone().project(camera);
+      const behind = vec.z > 1;
+      const x = (vec.x*0.5+0.5)*window.innerWidth, y=(-vec.y*0.5+0.5)*window.innerHeight;
+      markerEls[i].style.left=x+'px'; markerEls[i].style.top=y+'px';
+      markerEls[i].classList.toggle('hidden', behind || state!=='overview');
+    });
+  }
+
+  const railWrap = document.getElementById('rb-progress-rail');
+  const railDots = HOTSPOTS.map((hs) => { const d=document.createElement('div'); d.className='dot'; d.addEventListener('click', ()=>goToHotspot(hs.id)); railWrap.appendChild(d); return d; });
+
+  let state='overview', currentHotspot=null, lookYaw=0, lookPitch=0, dragging=false, lastX=0, lastY=0;
+  const beatPanel = document.getElementById('rb-beat-panel');
+  const overviewHint = document.getElementById('rb-overview-hint');
+  const lookHint = document.getElementById('rb-look-hint');
+
+  function renderBeatPanel(hs){
+    beatPanel.innerHTML = hs.beats.map(b => `<div class="eyebrow">${b.eyebrow}</div><h3>${b.title}</h3><p>${b.body}</p>`).join('<div style="height:1.4rem"></div>');
+  }
+
+  function goToHotspot(id){
+    const hs = HOTSPOTS.find(h=>h.id===id);
+    if (!hs || state==='transitioning') return;
+    state='transitioning'; currentHotspot=hs;
+    gsap.to(overviewHint,{opacity:0,duration:0.4});
+    gsap.to(beatPanel,{opacity:0,y:16,duration:0.3});
+    railDots.forEach(d=>d.classList.remove('active'));
+    railDots[HOTSPOTS.indexOf(hs)].classList.add('active');
+    const proxy = { x:camera.position.x, y:camera.position.y, z:camera.position.z };
+    gsap.to(proxy, { x:hs.pos.x, y:hs.pos.y, z:hs.pos.z, duration:1.9, ease:'power3.inOut',
+      onUpdate:()=>{ camera.position.set(proxy.x,proxy.y,proxy.z); camera.lookAt(hs.look); },
+      onComplete:()=>{
+        state='atHotspot'; lookYaw=0; lookPitch=0;
+        renderBeatPanel(hs);
+        gsap.to(beatPanel,{opacity:1,y:0,duration:0.7,delay:0.1});
+        gsap.to(lookHint,{opacity:0.6,duration:0.6,delay:0.3});
+        setTimeout(()=>gsap.to(lookHint,{opacity:0,duration:1}),2600);
+        tick(560 + HOTSPOTS.indexOf(hs)*40);
+      }
+    });
+  }
+
+  document.getElementById('rb-return-btn').addEventListener('click', () => {
+    closeWorldOverlay();
+  });
+
+  renderer.domElement.style.pointerEvents='auto';
+  renderer.domElement.addEventListener('pointerdown', (e) => { if(state!=='atHotspot') return; dragging=true; lastX=e.clientX; lastY=e.clientY; });
+  window.addEventListener('pointermove', (e) => {
+    if(!dragging||state!=='atHotspot') return;
+    const dx=e.clientX-lastX, dy=e.clientY-lastY; lastX=e.clientX; lastY=e.clientY;
+    lookYaw = Math.max(-0.5,Math.min(0.5, lookYaw - dx*0.0025));
+    lookPitch = Math.max(-0.3,Math.min(0.3, lookPitch - dy*0.0025));
+  });
+  window.addEventListener('pointerup', ()=>dragging=false);
+
+  const textToggle = document.getElementById('rb-text-toggle');
+  const textMode = document.getElementById('rb-text-mode');
+  const textInner = document.getElementById('rb-text-mode-inner');
+  let textOpen=false;
+  const ALL_BEATS = HOTSPOTS.flatMap(h=>h.beats);
+  textInner.innerHTML = ALL_BEATS.map(b => `<div class="tbeat"><div class="eyebrow">${b.eyebrow}</div><h3>${b.title}</h3><p>${b.body}</p></div>`).join('');
+  textToggle.addEventListener('click', () => { textOpen=!textOpen; textMode.classList.toggle('open',textOpen); gsap.to(textMode,{opacity:textOpen?1:0,duration:0.5}); });
+
+  const clock = new THREE.Clock();
+  function animate(){
+    requestAnimationFrame(animate);
+    const t = clock.getElapsedTime();
+
+    // document stack: the two misaligned sheets drift very slightly, never quite settling
+    sheetMachine.position.y = 0.4 + Math.sin(t*0.4)*0.015;
+    sheetHuman.position.y = 0.42 + Math.sin(t*0.4+1.2)*0.015;
+    sheetEdgeA.position.copy(sheetMachine.position); sheetEdgeB.position.copy(sheetHuman.position);
+
+    // template wall: the merge — two sheets drift toward perfect alignment, hold, then separate again
+    const mergePhase = (t*0.18) % 1;
+    const convergeT = mergePhase < 0.5 ? mergePhase*2 : (1-mergePhase)*2; // 0 -> 1 -> 0
+    mergeSheetA.position.set(-0.06*(1-convergeT), 0, 0); mergeSheetA.rotation.z = -0.1*(1-convergeT);
+    mergeSheetB.position.set(0.06*(1-convergeT), 0.02*(1-convergeT), 0); mergeSheetB.rotation.z = 0.08*(1-convergeT);
+    mergeGlow.material.opacity = convergeT > 0.9 ? (convergeT-0.9)*3 : 0;
+
+    // export bay: greyed generic text sharpens into crisp, specific language, on a slow loop
+    const exportPhase = (t*0.12) % 1;
+    const sharpness = exportPhase < 0.5 ? exportPhase*2 : 1;
+    if (Math.random() < 0.04) drawExportPanel(Math.min(1, sharpness));
+    exportBeam.rotation.y = t*0.1;
+    exportBeam.material.opacity = 0.2 + Math.sin(t*0.6)*0.08;
+
+    // future wall: the job-posting outline is barely there, occasionally brightening a touch
+    jobGhost.material.opacity = 0.06 + (Math.sin(t*0.25)+1)/2 * 0.05;
+    jobGhostEdge.material.opacity = jobGhost.material.opacity * 1.8;
+
+    // dust
+    const dp = dust.geometry.attributes.position.array;
+    for (let i=0;i<dustCount;i++){ dp[i*3+1]+=0.002; if(dp[i*3+1]>2.5) dp[i*3+1]=-0.5; } // slower drift, the calmest world
+    dust.geometry.attributes.position.needsUpdate = true;
+
+    if (state==='atHotspot' && currentHotspot){
+      camera.position.copy(currentHotspot.pos);
+      camera.lookAt(currentHotspot.look);
+      camera.rotation.y += lookYaw; camera.rotation.x += lookPitch;
+    } else if (state==='overview'){
+      camera.position.x = OVERVIEW_POS.x + Math.sin(t*0.05)*0.5; // the slowest idle drift of any world
+      camera.position.y = OVERVIEW_POS.y + Math.sin(t*0.07)*0.1;
+      camera.lookAt(OVERVIEW_LOOK);
+    }
+    if (Math.random()<0.015) drawParsingPanel();
+
+    updateMarkers();
+    renderer.render(scene, camera);
+  }
+  animate();
+
+  setTimeout(() => { overviewHint.style.opacity=0.7; }, 1600);
+
+}
+
+  ScrollTrigger.refresh();
+
+})();
+</script>
+</body>
+</html>
