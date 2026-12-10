@@ -668,6 +668,7 @@
   #portfolio .portfolio-button:hover { border-color:var(--lime); background:#354438; }
   #portfolio .portfolio-primary { border-color:var(--lime); background:var(--lime); color:#17221b; }
   #portfolio .portfolio-primary:hover { background:#e5ffb8; }
+  #play-journey { background:transparent; color:inherit; font-family:inherit; cursor:pointer; }
   #journey-status { max-width:45ch; margin-top:1rem; color:#f4dfb9; line-height:1.5; }
   .portfolio-pipeline { padding:clamp(1rem, 3vw, 1.7rem); border:1px solid #526651; border-radius:12px; background:#243328; }
   .portfolio-pipeline ol { list-style:none; display:grid; gap:.5rem; margin-top:1rem; }
@@ -761,6 +762,7 @@
             <a class="portfolio-button portfolio-primary" href="#projects">View Projects</a>
             <a class="portfolio-button" href="Ashar_Kumar_Prashant_Resume_FullStack.pdf" download>Download Résumé</a>
             <a class="portfolio-button" id="open-journey" href="?view=journey">Explore the 3D Journey</a>
+            <button class="portfolio-button" id="play-journey" type="button" aria-describedby="journey-status" hidden>Play 3D with Motion</button>
           </div>
           <p id="journey-status" role="status" hidden></p>
         </div>
@@ -3327,6 +3329,8 @@ async function loadJourney() {
   if (url.searchParams.get('view') !== 'journey') return;
 
   const status = document.getElementById('journey-status');
+  const openJourney = document.getElementById('open-journey');
+  const playJourney = document.getElementById('play-journey');
   const journey = document.getElementById('journey');
   const portfolio = document.getElementById('portfolio');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -3334,9 +3338,21 @@ async function loadJourney() {
     status.hidden = false;
     status.textContent = message;
   };
+  const waitForMotionConsent = () => new Promise((resolve) => {
+    showStatus('Reduced motion is enabled. The 3D journey uses animated camera movement. You can play it for this visit or browse the projects below.');
+    playJourney.hidden = false;
+    playJourney.focus({ preventScroll:true });
+    playJourney.addEventListener('click', () => {
+      playJourney.hidden = true;
+      showStatus('Loading the 3D journey…');
+      resolve();
+    }, { once:true });
+  });
+  openJourney.hidden = true;
+  let motionApproved = false;
   if (reducedMotion.matches) {
-    showStatus('Reduced motion is enabled. You can read all four project summaries below.');
-    return;
+    await waitForMotionConsent();
+    motionApproved = true;
   }
 
   const loadScript = (path) => new Promise((resolve, reject) => {
@@ -3352,10 +3368,7 @@ async function loadJourney() {
       loadScript('three.js/r128/three.min.js'),
       loadScript('gsap/3.12.5/gsap.min.js').then(() => loadScript('gsap/3.12.5/ScrollTrigger.min.js'))
     ]);
-    if (reducedMotion.matches) {
-      showStatus('Reduced motion is enabled. You can read all four project summaries below.');
-      return;
-    }
+    if (reducedMotion.matches && !motionApproved) await waitForMotionConsent();
     journey.hidden = false;
     portfolio.hidden = true;
     startJourney();
@@ -3369,7 +3382,8 @@ async function loadJourney() {
     journey.hidden = true;
     portfolio.hidden = false;
     window.ScrollTrigger?.getAll().forEach((trigger) => trigger.kill());
-    showStatus('The 3D journey is unavailable on this device. You can still read all four project summaries below.');
+    openJourney.hidden = false;
+    showStatus('The 3D journey could not start in this browser. You can still browse the project summaries below.');
   }
 }
 
