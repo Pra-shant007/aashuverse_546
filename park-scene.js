@@ -11,12 +11,13 @@ window.ParkScene = (() => {
     scene.background=new T.Color(sky);
     scene.fog=new T.Fog(sky,515,1850);
     const dome=new T.Mesh(new T.SphereGeometry(2300,32,24),new T.ShaderMaterial({
-      side:T.BackSide,depthWrite:false,
+      side:T.BackSide,depthWrite:false,uniforms:{horizon:{value:new T.Color(sky)},zenith:{value:new T.Color('#369ee6')}},
       vertexShader:'varying float h; void main(){ h=normal.y; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-      fragmentShader:'varying float h; void main(){ gl_FragColor=vec4(mix(vec3(1.,.934,.82),vec3(.21,.62,.9),smoothstep(-.04,.52,h)),1.); }'
+      fragmentShader:'uniform vec3 horizon,zenith; varying float h; void main(){ gl_FragColor=vec4(mix(horizon,zenith,smoothstep(-.04,.52,h)),1.);\n#include <colorspace_fragment>\n}'
     }));
     scene.add(dome);
-    scene.add(new T.HemisphereLight('#e3efff','#b2ac90',1.85));
+    const ambient=new T.HemisphereLight('#e3efff','#b2ac90',1.85);
+    scene.add(ambient);
     const sun=new T.DirectionalLight('#ffe1bb',2.25);
     sun.position.set(-320,1030,860);
     sun.target.position.set(620,0,510);
@@ -627,6 +628,79 @@ window.ParkScene = (() => {
       }
     }
 
+    // Interpolate the sky, light and fog together. Rain travels with the camera
+    // so the number of drops stays constant regardless of park size.
+    const skies={
+      Sunny:['#ffeed6','#369ee6','#ffe1bb','#e3efff','#fff7ea',2.25,1.85,0,0],
+      Rain:['#98a9b9','#334c68','#d6e4ff','#c2daff','#899aab',.42,1.48,1,.45],
+      Sunset:['#ffc58f','#764d93','#ff9856','#ffdfd7','#ffb78a',1.88,1.15,0,.52],
+      Night:['#354768','#060e25','#aac0ff','#a0baff','#354665',.39,.62,0,1]
+    };
+    for(const values of Object.values(skies)){
+      for(let i=0;i<5;i++)values[i]=new T.Color(values[i]);
+    }
+    let forecast=skies.Sunny,rain=0,dark=0;
+    const drops=new Float32Array(1850*6);
+    for(let i=0;i<drops.length;i+=6){
+      drops[i]=rand()*560-280;drops[i+1]=rand()*330;drops[i+2]=rand()*560-280;
+    }
+    const showerGeo=new T.BufferGeometry();
+    showerGeo.setAttribute('position',new T.BufferAttribute(drops,3).setUsage(T.DynamicDrawUsage));
+    const shower=new T.LineSegments(showerGeo,new T.LineBasicMaterial({color:'#c7e4ff',transparent:true,depthWrite:false}));
+    shower.frustumCulled=false;scene.add(shower);
+    const starlight=new Float32Array(2400);
+    for(let i=0;i<starlight.length;i+=3){
+      const a=rand()*Math.PI*2,h=.06+rand()*1.4;
+      starlight[i]=1900*Math.cos(a)*Math.cos(h);
+      starlight[i+1]=1900*Math.sin(h);
+      starlight[i+2]=1900*Math.sin(a)*Math.cos(h);
+    }
+    const starGeo=new T.BufferGeometry();
+    starGeo.setAttribute('position',new T.BufferAttribute(starlight,3));
+    const stars=new T.Points(starGeo,new T.PointsMaterial({color:'#fff9dc',size:1.8,sizeAttenuation:false,transparent:true,depthWrite:false,fog:false}));
+    scene.add(stars);
+    const disc=document.createElement('canvas');disc.width=disc.height=128;
+    const ctx=disc.getContext('2d'),halo=ctx.createRadialGradient(64,64,0,64,64,64);
+    halo.addColorStop(0,'#ffce7c');halo.addColorStop(.35,'#ffae453e');halo.addColorStop(1,'#ffac5100');
+    ctx.fillStyle=halo;ctx.fillRect(0,0,128,128);
+    const glow=new T.SpriteMaterial({map:new T.CanvasTexture(disc),blending:T.AdditiveBlending,depthWrite:false,transparent:true});
+    const pool=new T.MeshBasicMaterial({map:glow.map,blending:T.AdditiveBlending,transparent:true,depthWrite:false});
+    for(const [x,z] of geometry.lamps){
+      const orb=new T.Sprite(glow);orb.position.set(x,78,z);orb.scale.set(64,64,1);
+      const light=new T.Mesh(new T.PlaneGeometry(125,125),pool);
+      light.rotation.x=-Math.PI/2;light.position.set(x,.24,z);
+      scene.add(orb,light);
+    }
+    function atmosphere(dt,player,overview){
+      const blend=reducedMotion.matches?1:1-Math.exp(-dt*1.7);
+      const colors=[scene.fog.color,dome.material.uniforms.zenith.value,sun.color,ambient.color,clouds.material.color];
+      colors.forEach((color,i)=>color.lerp(forecast[i],blend));
+      dome.material.uniforms.horizon.value.copy(scene.fog.color);
+      sun.intensity+=(forecast[5]-sun.intensity)*blend;
+      ambient.intensity+=(forecast[6]-ambient.intensity)*blend;
+      rain+=(forecast[7]-rain)*blend;
+      dark+=(forecast[8]-dark)*blend;
+      player.rain=rain;
+      glow.opacity=dark*.84;pool.opacity=dark*.64;
+      grassMat.color.setScalar(1-dark*.81-rain*.18);
+      floor.material.roughness=1-rain*.79;
+      if(!overview){scene.fog.near=515-rain*325;scene.fog.far=1850-rain*940;}
+      stars.position.copy(camera.position);
+      stars.material.opacity=Math.max(0,dark*2-1);
+      stars.visible=!overview&&stars.material.opacity>.02;
+      shower.visible=rain>.01&&!overview&&!reducedMotion.matches;
+      if(!shower.visible)return;
+      shower.position.set(player.x,0,player.y);
+      shower.material.opacity=.61*rain;
+      for(let i=0;i<drops.length;i+=6){
+        drops[i+1]-=dt*360;
+        drops[i]+=dt*56;
+        if(drops[i+1]<0){drops[i+1]+=330;drops[i]=rand()*560-280;}
+        drops[i+3]=drops[i]-2.1;drops[i+4]=drops[i+1]+13;drops[i+5]=drops[i+2];
+      }
+      showerGeo.attributes.position.needsUpdate=true;
+    }
+    const updateLife=ParkLife.create({T,scene,avatar,joint,mesh,rounded,hips,torso,head,limbs,geometry});
     function resize(){
       const rect=canvas.getBoundingClientRect();
       width=Math.max(1,rect.width);
@@ -642,13 +716,14 @@ window.ParkScene = (() => {
       avatar.position.set(player.x,player.height,player.y);
       avatar.rotation.y=-player.heading;
       animate(player,dt,time);
+      player.visitor=updateLife(player,dt);
       if(!overview)paintShadow(player);
       playerShadow.position.set(player.x,.72,player.y);
       playerShadow.scale.set(16+player.height*.12,12+player.height*.1,1);
       playerShadow.material.opacity=Math.max(.09,.31-player.height*.003);
       const dx=Math.sin(player.yaw);
       const dz=-Math.cos(player.yaw);
-      const distance=(width<600?176:185)+zoom;
+      const distance=(width<600?176:185)+zoom+(player.ride?32:0);
       const fov=overview?62:(width<600?62:54)+(reducedMotion.matches?0:sprint*5);
       camera.fov+= (fov-camera.fov)*(resetCamera?1:1-Math.exp(-dt*7));
       camera.far=overview?Math.max(4000,2700/camera.aspect):2800;
@@ -700,7 +775,8 @@ window.ParkScene = (() => {
         ripples.forEach((ripple,i)=>{ripple.scale.setScalar(1+Math.sin(time*.002+i)*.19);});
       }
       const clock=reducedMotion.matches?0:time*.001;
-      wind.value=clock*2;
+      atmosphere(dt,player,overview);
+      wind.value=clock*(2+rain*2);
       fountains.forEach(({drop,a})=>{
         const t=(clock*1.3+a)%1,r=2+t*30;
         drop.position.set(Math.cos(a)*r,48+55*t-89*t*t,Math.sin(a)*r);
@@ -739,6 +815,7 @@ window.ParkScene = (() => {
 
     return {
       resize,draw,pick,is3D:true,
+      weather(mode){forecast=skies[mode]||skies.Sunny;},
       zoom(delta){zoom=T.MathUtils.clamp(zoom+delta*.16,-38,100);},
       tilt(delta){ pointerPitch=T.MathUtils.clamp(pointerPitch+delta*.58,-31,91); },
       reset(){ resetCamera=true; }

@@ -143,3 +143,65 @@ dialog::backdrop { background:#07100ddc; }
 }
 
 .game.aerial .minimap {display:none}
+
+#missions {position:absolute;left:max(1.2rem,env(safe-area-inset-left));top:max(5.1rem,calc(env(safe-area-inset-top) + 4.3rem));z-index:1;color:#ffd08a;min-height:36px;font-size:.74rem;letter-spacing:.03em}
+.quest-row {display:flex;align-items:center;gap:.4rem;padding:.8rem 0;border-top:1px solid var(--line)}
+.quest-row div {flex:1}
+.quest-row small,.quest small {display:block;color:var(--muted);margin:.35rem 0;line-height:1.45}
+.quest-status,.quest-stage small {color:var(--gold);font:700 .76rem var(--mono);text-transform:uppercase;letter-spacing:.06em;margin-bottom:.75rem}
+.quest h3 {font-size:1.25rem}
+.quest-stage,.reward,.checks,.rover {border:1px solid #43564c;background:#10232a;border-radius:10px;padding:1rem;margin:.7rem 0}
+.quest-stage button {width:100%;text-align:left}
+.quest-stage .prompt {color:white!important;font-weight:650}
+.quest .demo-output,.reward strong,.checks .passed,.rover.online b {color:var(--lime)!important}
+.quest .demo-drawing {display:block;aspect-ratio:760/340;height:auto}
+.quest video {width:150px;max-width:100%;transform:scaleX(-1);border-radius:9px}
+.quest input {min-height:40px}
+.checks {color:#ccdcdc;font-size:.88rem;line-height:1.8}
+.rover {display:flex;justify-content:space-around;color:var(--muted);font:600 .77rem var(--mono);text-align:center}
+.rover b {display:block;color:var(--gold);font-size:1rem;margin-top:.3rem}
+.reward .button {margin:.25rem}
+.about-project {margin-top:1rem;padding-top:1rem;border-top:1px solid var(--line)}
+.about-project summary {cursor:pointer;color:var(--gold);font-weight:700}
+@media(max-width:530px){#missions{left:.55rem;top:4.7rem;font-size:.66rem}.quest-row .button{padding:.45rem}.quest-row strong{font-size:.85rem}}
+@media(max-height:500px){#missions{top:4.7rem;left:.6rem}}
+
+.trail-tools{position:absolute;z-index:1;right:max(1.2rem,env(safe-area-inset-right));top:max(5.1rem,calc(env(safe-area-inset-top) + 4.3rem));display:flex;gap:.35rem}
+.trail-tools button,#talk{min-height:36px;font-size:.74rem}
+#talk{color:#ffd08a}
+@media(max-width:530px){
+  .trail-tools{right:.55rem;top:4.7rem}
+  .trail-tools button,#talk{font-size:.68rem;padding:.38rem}
+}
+@media(max-height:500px){.trail-tools{right:7rem;top:4.7rem}}
+
+.park-extras {position:absolute;z-index:1;bottom:5.1rem;left:50%;transform:translateX(-50%);display:flex;gap:.3rem}
+.park-extras button {font-size:.74rem;min-height:36px}
+#ask-ashar {color:#ffcb80}
+#achievement {position:fixed;bottom:20%;left:50%;transform:translateX(-50%);z-index:6;background:#ffca78;color:#15251d;border-radius:16px;font-size:.86rem;font-weight:800;padding:.68rem 1rem;box-shadow:0 4px 18px #0003;pointer-events:none;white-space:nowrap}
+.badge-grid {display:grid;grid-template-columns:1fr 1fr;gap:.6rem;margin:1rem 0}
+.badge {background:#11221d;padding:.85rem;border-radius:10px;color:#b6c2b7;border:1px solid #415247}
+.badge.earned {color:#ffcf7e;border-color:#a98950}
+.badge small {display:block;color:#bfd0c2;margin-top:.35rem}
+.ashar-log {max-height:36dvh;overflow-y:auto;margin:.9rem 0;overflow-wrap:anywhere;line-height:1.55}
+.ask-question,.ashar-reply {padding:.8rem 1rem;border-radius:12px;font-size:.95rem;max-width:92%;margin-bottom:.55rem}
+.ask-question {background:#d9f497;color:#183127;margin-left:auto;width:fit-content}
+.ashar-reply {background:#11211e}
+.ashar-reply .button {display:flex;width:fit-content;margin-top:.5rem;color:#ffcf7e}
+.ask-chips,.ask-form {display:flex;gap:.35rem;flex-wrap:wrap}
+.ask-chips .button {min-height:36px;padding:.4rem .65rem;font-size:.8rem}
+.ask-form {margin-top:.85rem;flex-wrap:nowrap}
+.ask-form input {flex:1;min-width:0;background:#0f1f1a;padding:.7rem;color:white;border:1px solid #708674;border-radius:8px;font:inherit}
+@media (max-width:760px),(pointer:coarse){
+  .park-extras {bottom:1.5rem;left:7.5rem;transform:none;flex-direction:column}
+  .park-extras button{min-height:32px;padding:.35rem;font-size:.69rem}
+}
+@media(max-width:530px){
+  .park-extras {top:7.25rem;bottom:auto;left:.55rem;flex-direction:row}
+  .badge-grid {gap:.35rem}
+  .badge {padding:.65rem;font-size:.83rem}
+}
+@media(max-height:500px){
+  .park-extras {top:4.6rem;left:10.2rem;bottom:auto;flex-direction:row;transform:none}
+  .park-extras button:not(#ask-ashar){display:none}
+}

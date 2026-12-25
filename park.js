@@ -77,6 +77,42 @@
     joystick:document.getElementById('joystick')
   };
   const player = { ...start, facing:1, yaw:-.48, heading:-.48, height:0, lift:0, vx:0, vy:0, moving:false, running:false };
+  const sounds=ParkLife.sound(ParkWorld.geometry.paths);
+  const ride=document.getElementById('ride'),sound=document.getElementById('sound'),talk=document.getElementById('talk');
+  ride.hidden=!renderer.is3D;
+  function changeRide(){
+    if(!renderer.is3D||dialog.open||player.lift!==0||player.height>0)return;
+    player.ride=player.ride==='bike'?'board':player.ride==='board'?null:'bike';
+    player.bank=0;
+    player.vx=player.vy=0;
+    destination=null;
+    ride.textContent=player.ride==='bike'?'Bike · V':player.ride==='board'?'Board · V':'Walk · V';
+    ride.title=player.ride==='bike'?'Switch to skateboard':player.ride==='board'?'Dismount':'Ride a bicycle';
+    ride.setAttribute('aria-pressed',String(Boolean(player.ride)));
+    controls.run.textContent=player.ride?'Boost':'Run';
+    sounds.effect(player.ride==='bike'?'bell':player.ride==='board'?'board':'click');
+    canvas.focus({preventScroll:true});
+  }
+  ride.onclick=changeRide;
+  sound.onclick=()=>{
+    const on=sounds.toggle();
+    sound.textContent=on?'Sound on':'Sound off';
+    sound.setAttribute('aria-pressed',String(on));
+    canvas.focus({preventScroll:true});
+  };
+  function chat(){
+    const person=player.visitor;
+    if(!person||dialog.open)return;
+    tourIndex=null;
+    if(person.name==='Ashar'){extras.open();return;}
+    const stop=stops.find(s=>s.id===person.id);
+    showDialog(person.name,person.role);
+    extras.earn("social");
+    content.append(make('p',person.hint));
+    actions.append(button('Track '+stop.title,()=>{tracked=stop;dialog.close();},'button primary'),
+      button('Visit now',()=>reveal(person.id)),button('Back to park',()=>dialog.close()));
+  }
+  talk.onclick=chat;
   const held = new Set();
   const inputKeys = new Set(['w','a','s','d','arrowup','arrowleft','arrowdown','arrowright','shift']);
   const joystick = { x:0, y:0, pointer:null };
@@ -165,6 +201,8 @@
   }
 
   function showDialog(title, label) {
+    sounds.effect('click');
+    missions.close();
     document.getElementById('dialog-title').textContent = title;
     document.getElementById('dialog-label').textContent = label;
     content.replaceChildren();
@@ -207,6 +245,7 @@
     player.y = stop.y + dy;
     player.height = 0;
     player.impact=0;
+    player.bank=0;
     player.lift = 0;
     player.heading = player.yaw = Math.atan2(stop.x-player.x,player.y-stop.y);
     renderer.reset?.();
@@ -218,9 +257,16 @@
     stamp(stop.id);
     const region = regions[stop.id];
     showDialog(region.title, region.category);
-    describe(region, content, true);
+    extras.sync();
+    if(missions.has(stop.id)){
+      missions.play(stop.id);
+      const details=make('details','','about-project');
+      details.append(make('summary','About the project & my work'));
+      describe(region,details,true);
+      content.append(details);
+    }else describe(region, content, true);
     if (stop.id === 'arcade') startCircuit();
-    else if (projectDemos[stop.id]) projectDemos[stop.id]();
+    if(stop.id==="welcome")actions.append(button("Ask Ashar",extras.open),button("Play project missions",missions.list,"button primary"));
     if (stop.id === 'fountain') actions.append(button('Set a waypoint', openMap));
     for (const item of region.links || []) actions.append(link(item, 'button secondary'));
     if (tourIndex !== null && tourIndex + 1 < tour.length) {
@@ -239,7 +285,7 @@
     content.append(make('p','Choose a stop, then follow its marker on your minimap.'));
     const map = make('div', '', 'map-list');
     for (const stop of stops) {
-      const entry = button(stop.title, () => {
+      const entry = button((missions.done(stop.id)?'✓ ':'')+stop.title, () => {
         tracked=stop;
         dialog.close();
       });
@@ -285,10 +331,13 @@
     }
     const distance = Math.hypot(dx, dy);
     player.running = held.has('shift') || running;
-    const pace = player.running ? 174 : 75;
+    const pace=player.ride==='bike'?(player.running?330:223):player.ride==='board'?(player.running?264:147):player.running?174:75;
     const analog=renderer.is3D && !destination ? Math.min(distance,1) : 1;
     const amount=distance ? Math.min(pace*analog,destination?distance*8:pace)/distance : 0;
-    const ease = 1-Math.exp(-dt*(distance?10:14));
+    const braking=held.has('x');
+    const rate=player.ride?(braking?20:destination?14:distance?6:4):(distance?10:14);
+    const ease=1-Math.exp(-dt*rate);
+    if(braking && player.ride){dx=dy=0;destination=null;}
     player.vx+=(dx*amount-player.vx)*ease;
     player.vy+=(dy*amount-player.vy)*ease;
     const ground = player.height >= 26 && Math.hypot(player.x-688,player.y-741)<27 ? 28 : 0;
@@ -296,25 +345,31 @@
     player.lift -= 900*dt;
     player.height += player.lift*dt;
     if (player.height <= ground) {
-      if(player.lift < -130) player.impact=1;
+      if(player.lift < -130){player.impact=1;sounds.effect('land');}
       player.height=ground;
       player.lift=0;
     }
-    if (canWalk(player.x+player.vx*dt,player.y,player.height)) player.x+=player.vx*dt;
+    // Probe the leading wheel as well as the rider. Allow backing out of tight corners.
+    const speed=Math.hypot(player.vx,player.vy);
+    const lead=player.ride==='bike'?21:player.ride==='board'?9:0;
+    const clear=(x,y)=>canWalk(x,y,player.height) && (!lead || speed<1 ||
+      canWalk(x+lead*player.vx/speed,y+lead*player.vy/speed,player.height));
+    if (clear(player.x+player.vx*dt,player.y)) player.x+=player.vx*dt;
     else player.vx=0;
-    if (canWalk(player.x,player.y+player.vy*dt,player.height)) player.y+=player.vy*dt;
+    if (clear(player.x,player.y+player.vy*dt)) player.y+=player.vy*dt;
     else player.vy=0;
     player.moving=Math.hypot(player.vx,player.vy)>8;
     if (dx !== dy) player.facing = Math.sign(dx - dy);
     if (renderer.is3D) {
       const goal=player.moving?Math.atan2(player.vx,-player.vy):player.heading;
       const turn=Math.atan2(Math.sin(goal-player.heading),Math.cos(goal-player.heading));
-      player.heading+=turn*(reducedMotion.matches?1:Math.min(1,dt*13));
+      player.bank=((player.bank||0)+(Math.max(-1,Math.min(1,turn))-(player.bank||0))*Math.min(1,dt*8));
+      player.heading+=turn*(reducedMotion.matches?1:Math.min(1,dt*(player.ride?9:13)));
     }
   }
 
   function jump() {
-    if (!dialog.open && renderer.is3D && player.lift === 0) player.lift=260;
+    if (!dialog.open && renderer.is3D && player.lift === 0){player.lift=player.ride==='bike'?192:player.ride==='board'?286:260;sounds.effect('jump');}
   }
 
   function drawMap() {
@@ -366,11 +421,18 @@
   function loop(now) {
     const dt = previousTime ? Math.min(.1, (now - previousTime) / 1000) : 0;
     previousTime = now;
-    if (active && !document.hidden) {
+    if (active && !document.hidden && !dialog.open) {
       const steps=Math.max(1,Math.ceil(dt*90));
       for(let n=0;n<steps;n++)walk(dt/steps);
       updatePrompt();
       renderer.draw({ player, overview, time:now, visited, nearby, tracked, destination, dt });
+      sounds.tick(player,dt);
+      extras.tick(dt,player);
+      talk.hidden=!player.visitor;
+      if(player.visitor){
+        const label='Talk · '+player.visitor.name+' [T]';
+        if(talk.textContent!==label)talk.textContent=label;
+      }
       drawMap();
     }
     requestAnimationFrame(loop);
@@ -385,130 +447,20 @@
     tourIndex=null;
     showDialog('Park menu','Ashar’s Park');
     content.append(make('p','Walk with WASD or the joystick. Drag the park to turn the camera. Press E near a stop to try the project, and use the minimap to choose where to go next.'));
-    actions.append(button('Resume game',()=>dialog.close(),'button primary'),button('Park map',openMap),button('Quick tour',startTour),button('Arcade',()=>reveal('arcade')));
+    if(renderer.is3D)content.append(make('p','Tap Ride or press V to cycle between bicycle, skateboard and walking. Shift boosts speed. Hold X to brake. With sound enabled, H rings the bike bell. Space jumps. Press T near a visitor for a tip and directions.'));
+    actions.append(button('Resume game',()=>dialog.close(),'button primary'),button('Project missions',missions.list),button('Park map',openMap),button('Quick tour',startTour),button('Arcade',()=>reveal('arcade')));
+    actions.append(button('Ask Ashar',extras.open),button('Badges',extras.list));
+    if(renderer.is3D)actions.append(button('Weather',extras.choose));
     for (const item of regions.welcome.links) actions.append(link(item,'button secondary'));
   }
 
-  function demoPanel(title, instruction) {
-    const panel=make('section','','demo');
-    const result=make('p','','demo-output');
-    result.setAttribute('aria-live','polite');
-    panel.append(make('h3',title),make('p',instruction));
-    content.append(panel);
-    return {panel,result};
-  }
-
-  const projectDemos = {
-    gyani() {
-      const {panel,result}=demoPanel('Try coaching prep','Sample client: Maya wants to speak up more in meetings. Pick three questions for her first session.');
-      const choices=[
-        'When is it easiest for you to speak up?',
-        'What usually holds you back?',
-        'What is one small change you could try?',
-        'What outcome would feel like progress?'
-      ];
-      const picked=new Set();
-      choices.forEach(question=>{
-        const choice=button(question,()=>{
-          if(picked.has(question)) picked.delete(question);
-          else if(picked.size<3) picked.add(question);
-          choice.setAttribute('aria-pressed',String(picked.has(question)));
-          result.textContent=picked.size===3?`Session plan ready: ${[...picked].join(' ')}`:`${picked.size} of 3 questions selected`;
-        });
-        choice.setAttribute('aria-pressed','false');
-        panel.append(choice);
-      });
-      result.textContent='0 of 3 questions selected';
-      panel.append(result);
-    },
-    fit() {
-      const {panel,result}=demoPanel('Try a simulated squat','Move the slider from standing down to the target depth, then return to standing.');
-      const input=make('input');
-      input.type='range';
-      input.min='0';
-      input.max='100';
-      input.value='0';
-      input.setAttribute('aria-label','Squat depth');
-      const pose=make('div','','demo-pose');
-      const body=make('span');
-      pose.append(body);
-      let reachedDepth=false;
-      let reps=0;
-      const refresh=()=>{
-        const depth=Number(input.value);
-        body.textContent=`Knee angle ${Math.round(174-depth*.96)}°`;
-        if(depth>=82) reachedDepth=true;
-        if(depth<=9 && reachedDepth) {
-          reps++;
-          reachedDepth=false;
-        }
-        result.textContent=`Reps: ${reps}. ${reachedDepth?'Target depth reached. Stand up to count the rep.':depth>=30?'Go a little deeper.':'Start the next squat.'}`;
-      };
-      input.addEventListener('input',refresh);
-      panel.append(input,pose,result);
-      refresh();
-    },
-    gesture() {
-      const {panel,result}=demoPanel('Try the drawing board','Draw with your mouse or finger. The real extension uses hand tracking to move the pointer.');
-      const board=make('canvas','','demo-drawing');
-      board.width=900;
-      board.height=300;
-      board.setAttribute('aria-label','Drawing board');
-      const ink=board.getContext('2d');
-      ink.strokeStyle='#d9f497';
-      ink.lineWidth=7;
-      ink.lineCap='round';
-      let drag=null;
-      function point(event){
-        const bounds=board.getBoundingClientRect();
-        return [(event.clientX-bounds.left)*board.width/bounds.width,(event.clientY-bounds.top)*board.height/bounds.height];
-      }
-      board.addEventListener('pointerdown',event=>{
-        board.setPointerCapture(event.pointerId);
-        drag=event.pointerId;
-        ink.beginPath();
-        ink.moveTo(...point(event));
-      });
-      board.addEventListener('pointermove',event=>{
-        if(event.pointerId!==drag) return;
-        ink.lineTo(...point(event));
-        ink.stroke();
-        result.textContent='Stroke captured.';
-      });
-      board.addEventListener('lostpointercapture',()=>{drag=null;});
-      panel.append(board,button('Clear drawing',()=>{
-        ink.clearRect(0,0,board.width,board.height);
-        result.textContent='Drawing cleared.';
-      }),result);
-    },
-    repair() {
-      const {panel}=demoPanel('Try the repair challenge','Trace the faulty circuit and restore power to the lamp.');
-      panel.append(button('Start Connect the Circuit',()=>{
-        panel.remove();
-        startCircuit();
-      },'button primary'));
-    },
-    career() {
-      const {panel,result}=demoPanel('Try a résumé check','Write a sample bullet for a backend role. The game gives feedback on evidence and relevant skills.');
-      const bullet=make('textarea');
-      bullet.rows=3;
-      bullet.placeholder='Built an Express API that served 200 weekly requests.';
-      bullet.setAttribute('aria-label','Sample résumé bullet');
-      panel.append(bullet,button('Check my bullet',()=>{
-        const value=bullet.value.trim();
-        if(!value) {
-          result.textContent='Enter a sample bullet to check.';
-          return;
-        }
-        const evidence=/\d/.test(value);
-        const skills=/api|express|node|database|sql/i.test(value);
-        result.textContent=evidence&&skills?'Good match. Your bullet names a relevant skill and includes measurable evidence.':[
-          evidence?'You included a number.':'Add a number that shows the outcome or scale.',
-          skills?'Your bullet names a relevant skill.':'Name the API, database, or backend tool you used.'
-        ].join(' ');
-      }),result);
-    }
-  };
+  const missions=createMissions({make,button,content,showDialog,reveal,regions,track(id){
+    tracked=stops.find(stop=>stop.id===id);
+    dialog.close();
+  }});
+  const extras=createParkExtras({make,button,showDialog,content,visited,missions,renderer,dialog,regions,link,reveal});
+  document.addEventListener('mission-earned',()=>extras.sync());
+  window.addEventListener('pagehide',()=>missions.close());
 
   // N, E, S, W. Battery enters the left side of row two; the lamp is on its right.
   const traces = [6,12,9,9,5,6,3,3,9];
@@ -540,6 +492,7 @@
     const won = powered.has(lamp) && Boolean(masks[lamp] & 2);
     circuit.result.textContent = won ? `Lamp lit! You solved it in ${circuit.moves} moves.` : `Moves ${circuit.moves}`;
     circuit.repair.hidden = !won;
+    if(won)extras.earn('arcade');
   }
 
   function startCircuit() {
@@ -583,6 +536,7 @@
   document.getElementById('jump-button').addEventListener('click',jump);
   document.getElementById('dialog-close').addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', () => {
+    missions.close();
     tourIndex = null;
     previousTarget?.focus({ preventScroll:true });
   });
@@ -603,6 +557,10 @@
     if (dialog.open || event.ctrlKey || event.metaKey || event.altKey) return;
     if (!document.activeElement?.closest('.game') && document.activeElement !== document.body) return;
     const key = event.key.toLowerCase();
+    if(key==='h'&&player.ride==='bike'&&!event.repeat)sounds.effect('bell');
+    if(key==='v'&&!event.repeat)changeRide();
+    if(key==='t'&&!event.repeat)chat();
+    if(key==='x')held.add(key);
     if (key === 'e' && !event.repeat) useNearby();
     if(key==='m' && !event.repeat) openMap();
     if(key==='escape' && !event.repeat) openMenu();

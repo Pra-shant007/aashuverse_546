@@ -9,7 +9,10 @@
   <link rel="stylesheet" href="park.css">
   <script defer src="assets/three.min.js"></script>
   <script defer src="park-world.js"></script>
+  <script defer src="park-life.js"></script>
   <script defer src="park-scene.js"></script>
+  <script defer src="park-missions.js"></script>
+  <script defer src="park-extras.js"></script>
   <script defer src="park.js"></script>
 </head>
 <body>
@@ -26,6 +29,17 @@
         <button class="world-button" id="menu-button" type="button">Menu <kbd>Esc</kbd></button>
       </nav>
     </header>
+    <button id="missions" class="world-button" type="button">Missions</button>
+    <div class="trail-tools">
+      <button type="button" class="world-button" id="ride" title="Cycle rides with V">Ride <kbd>V</kbd></button>
+      <button type="button" class="world-button" id="sound" aria-pressed="false">Sound off</button>
+    </div>
+    <div class="park-extras">
+      <button type="button" class="world-button" id="ask-ashar">Ask Ashar</button>
+      <button type="button" class="world-button" id="badges">Badges</button>
+      <button type="button" class="world-button" id="weather" title="Choose weather">Weather</button>
+    </div>
+    <div id="achievement" role="status" hidden></div>
     <button class="minimap" id="minimap-button" type="button" aria-label="Open park map">
       <canvas id="minimap" width="320" height="320" aria-hidden="true"></canvas>
       <span id="waypoint-label">Welcome Gate</span>
@@ -34,6 +48,7 @@
       <div class="desktop-controls" aria-label="Keyboard shortcuts"><kbd>WASD</kbd> Move <kbd>Shift</kbd> Run <kbd>Space</kbd> Jump <span>Drag to look</span></div>
       <div class="joystick" id="joystick" aria-hidden="true"><span></span></div>
       <div class="interaction">
+        <button type="button" id="talk" class="world-button" hidden>Talk</button>
         <span id="world-status" aria-live="polite">Welcome Gate</span>
         <div class="interaction-buttons">
           <button type="button" class="world-button" id="run-button" aria-pressed="false">Run</button>
