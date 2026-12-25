@@ -181,7 +181,7 @@
 
   function nearest() {
     let closest = null;
-    let distance = 118;
+    let distance = 120;
     for (const stop of stops) {
       const current = Math.hypot(stop.x - player.x, stop.y - player.y);
       if (current < distance) {
@@ -194,18 +194,19 @@
 
   function updatePrompt() {
     const stop = nearest();
-    if (stop === nearby) return;
+    if (stop === nearby && controls.interact.disabled===!stop) return;
     nearby = stop;
     controls.status.textContent = stop ? stop.title : 'Follow the marker or choose a stop on the map.';
     controls.interact.disabled = !stop;
   }
 
   function moveToStop(stop) {
-    const spots = [[-32,55],[45,48],[-45,38],[18,-60]];
+    const spots = stop.id==='welcome'?[[51,98]]:[[0,94],[-32,80],[32,80],[-32,55],[45,48],[-45,38],[18,-60]];
     const [dx, dy] = spots.find(([x,y]) => canWalk(stop.x + x, stop.y + y)) || [0,50];
     player.x = stop.x + dx;
     player.y = stop.y + dy;
     player.height = 0;
+    player.impact=0;
     player.lift = 0;
     player.heading = player.yaw = Math.atan2(stop.x-player.x,player.y-stop.y);
     renderer.reset?.();
@@ -285,14 +286,17 @@
     const distance = Math.hypot(dx, dy);
     player.running = held.has('shift') || running;
     const pace = player.running ? 174 : 75;
-    const amount = distance ? Math.min(pace, destination ? distance*9 : pace)/distance : 0;
+    const analog=renderer.is3D && !destination ? Math.min(distance,1) : 1;
+    const amount=distance ? Math.min(pace*analog,destination?distance*8:pace)/distance : 0;
     const ease = 1-Math.exp(-dt*(distance?10:14));
     player.vx+=(dx*amount-player.vx)*ease;
     player.vy+=(dy*amount-player.vy)*ease;
     const ground = player.height >= 26 && Math.hypot(player.x-688,player.y-741)<27 ? 28 : 0;
+    player.impact=Math.max(0,(player.impact||0)-dt*5);
     player.lift -= 900*dt;
     player.height += player.lift*dt;
     if (player.height <= ground) {
+      if(player.lift < -130) player.impact=1;
       player.height=ground;
       player.lift=0;
     }
@@ -310,71 +314,61 @@
   }
 
   function jump() {
-    if (!dialog.open && renderer.is3D && player.lift === 0) player.lift=242;
+    if (!dialog.open && renderer.is3D && player.lift === 0) player.lift=260;
   }
 
   function drawMap() {
-    const ctx=mapInk;
-    const scale=.143;
-    const left=17, top=8;
-    const line=(points)=>{
-      ctx.beginPath();
-      points.forEach(([x,y],i)=>i?ctx.lineTo(left+x*scale,top+y*scale):ctx.moveTo(left+x*scale,top+y*scale));
-    };
-    ctx.clearRect(0,0,mapCanvas.width,mapCanvas.height);
-    ctx.fillStyle='#172c25';
-    ctx.fillRect(0,0,mapCanvas.width,mapCanvas.height);
-    line(ParkWorld.geometry.land);
-    ctx.closePath();
-    ctx.fillStyle='#456446';
-    ctx.fill();
-    line(ParkWorld.geometry.pond);
-    ctx.closePath();
-    ctx.fillStyle='#71aaa4';
-    ctx.fill();
-    ctx.strokeStyle='#d0bf89';
-    ctx.lineWidth=3;
-    ctx.lineCap='round';
-    ParkWorld.geometry.paths.forEach(path=>{line(path);ctx.stroke();});
+    const ctx=mapInk, scale=.39, yaw=renderer.is3D?player.yaw:0;
     const distance=Math.hypot(player.x-tracked.x,player.y-tracked.y);
-    if(distance>48) {
-      line([[player.x,player.y],[tracked.x,tracked.y]]);
-      ctx.setLineDash([3,4]);
-      ctx.strokeStyle='#f7dd83';
-      ctx.lineWidth=1.7;
-      ctx.stroke();
-      ctx.setLineDash([]);
-    }
-    for(const stop of stops){
-      ctx.beginPath();
-      ctx.arc(left+stop.x*scale,top+stop.y*scale,stop===tracked?5:2.8,0,Math.PI*2);
-      ctx.fillStyle=stop===tracked?'#ffda78':visited.has(stop.id)?'#deefa0':stop.color;
-      ctx.fill();
-    }
     ctx.save();
-    ctx.translate(left+player.x*scale,top+player.y*scale);
-    ctx.rotate(player.yaw);
-    ctx.beginPath();
-    ctx.moveTo(0,-8);
-    ctx.lineTo(5,5);
-    ctx.lineTo(0,2);
-    ctx.lineTo(-5,5);
-    ctx.closePath();
-    ctx.fillStyle='#fffce2';
-    ctx.fill();
-    ctx.strokeStyle='#0c2017';
-    ctx.lineWidth=1.25;
-    ctx.stroke();
+    ctx.fillStyle='#192a30'; ctx.fillRect(0,0,320,320);
+    ctx.translate(160,160); ctx.rotate(-yaw);
+    ctx.scale(scale,scale); ctx.translate(-player.x,-player.y);
+    const line=points=>{
+      ctx.beginPath();
+      points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
+    };
+    const {land,pond,trees,paths}=ParkWorld.geometry;
+    line(land);ctx.closePath();ctx.fillStyle='#415f51';ctx.fill();
+    ctx.lineWidth=5;ctx.strokeStyle='#859477';ctx.stroke();
+    line(pond);ctx.fillStyle='#5ec3cf';ctx.fill();
+    ctx.fillStyle='#334c42';
+    trees.forEach(t=>{ctx.beginPath();ctx.arc(t.x,t.y,t.size*27,0,Math.PI*2);ctx.fill();});
+    ctx.lineCap=ctx.lineJoin='round';
+    for(const path of paths){
+      line(path);ctx.strokeStyle='#a2a991';ctx.lineWidth=25;ctx.stroke();
+    }
+    line([[player.x,player.y],[tracked.x,tracked.y]]);
+    ctx.setLineDash([10,15]);ctx.lineWidth=6;ctx.strokeStyle='#ffcc6c';ctx.stroke();ctx.setLineDash([]);
+    for(const stop of stops){
+      if(stop===tracked)continue;
+      ctx.beginPath();ctx.arc(stop.x,stop.y,17,0,Math.PI*2);
+      ctx.fillStyle=visited.has(stop.id)?'#d9f497':stop.color;ctx.fill();
+      ctx.strokeStyle='#16262b';ctx.lineWidth=6;ctx.stroke();
+    }
     ctx.restore();
-    const label=`${tracked.title} · ${distance<100?'nearby':Math.round(distance/10)+' m'}`;
+    ctx.save();ctx.translate(160,160);
+    const angle=Math.atan2(tracked.x-player.x,player.y-tracked.y)-yaw;
+    ctx.save();ctx.rotate(angle);ctx.translate(0,-Math.min(133,distance*scale));ctx.rotate(Math.PI/4);
+    ctx.fillStyle='#ffba49';ctx.strokeStyle='#332b20';ctx.lineWidth=5;
+    ctx.fillRect(-11,-11,22,22);ctx.strokeRect(-11,-11,22,22);ctx.restore();
+    ctx.fillStyle='#fff';ctx.font='bold 26px Arial';ctx.textAlign='center';
+    ctx.strokeStyle='#182b27';ctx.lineWidth=6;
+    const north=[-138*Math.sin(yaw),-138*Math.cos(yaw)+9];
+    ctx.strokeText('N',...north);ctx.fillText('N',...north);
+    ctx.rotate(player.heading-yaw);
+    ctx.beginPath();ctx.moveTo(0,-23);ctx.lineTo(16,17);ctx.lineTo(0,10);ctx.lineTo(-16,17);ctx.closePath();
+    ctx.fill();ctx.stroke();ctx.restore();
+    const label=`${tracked.title} · ${nearby===tracked?'nearby':Math.round(distance/39)+' m'}`;
     if (waypointLabel.textContent!==label) waypointLabel.textContent=label;
   }
 
   function loop(now) {
-    const dt = previousTime ? Math.min(.035, (now - previousTime) / 1000) : 0;
+    const dt = previousTime ? Math.min(.1, (now - previousTime) / 1000) : 0;
     previousTime = now;
     if (active && !document.hidden) {
-      walk(dt);
+      const steps=Math.max(1,Math.ceil(dt*90));
+      for(let n=0;n<steps;n++)walk(dt/steps);
       updatePrompt();
       renderer.draw({ player, overview, time:now, visited, nearby, tracked, destination, dt });
       drawMap();
@@ -596,7 +590,8 @@
   controls.interact.addEventListener('click', useNearby);
   controls.overview.addEventListener('click', () => {
     overview = !overview;
-    controls.overview.textContent = overview ? 'Follow Ashar' : 'Overview';
+    document.querySelector(".game").classList.toggle("aerial",overview);
+    controls.overview.textContent = overview ? 'Follow' : 'Aerial';
     controls.overview.setAttribute('aria-pressed', String(overview));
     canvas.focus({preventScroll:true});
   });
@@ -623,6 +618,7 @@
   window.addEventListener('keyup', event => held.delete(event.key.toLowerCase()));
   window.addEventListener('blur', clearInput);
   document.addEventListener('visibilitychange', () => { if (document.hidden) clearInput(); });
+  canvas.addEventListener('wheel',event=>{if(renderer.is3D && !overview){event.preventDefault();renderer.zoom(event.deltaY);}}, {passive:false});
   canvas.addEventListener('pointerdown',event=>{
     if(event.button!==0 || dialog.open) return;
     canvas.focus({ preventScroll:true });

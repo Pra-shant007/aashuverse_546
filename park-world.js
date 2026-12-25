@@ -1,6 +1,6 @@
 window.ParkWorld = (() => {
   const stops = [
-    { id:'welcome', title:'Welcome Gate', x:820, y:830, color:'#eacb84', symbol:'↗' },
+    { id:'welcome', title:'Welcome Gate', x:854, y:764, color:'#eacb84', symbol:'↗' },
     { id:'gyani', title:'Coaching Pavilion', x:475, y:286, color:'#dfae77', symbol:'G' },
     { id:'fit', title:'Outdoor Gym', x:790, y:190, color:'#b9d586', symbol:'F' },
     { id:'gesture', title:'Drawing Deck', x:1000, y:365, color:'#c4aed9', symbol:'✦' },
@@ -25,7 +25,7 @@ window.ParkWorld = (() => {
     return [...result,points.at(-1)];
   }
   const paths = [
-    [[934,910],[905,838],[867,749],[778,707],[706,643],[625,593],[568,525],[510,410],[475,330]],
+    [[934,918],[905,862],[854,764],[778,707],[706,643],[625,593],[568,525],[510,410],[475,330]],
     [[242,270],[291,482],[330,574],[490,588],[625,593],[815,572],[973,611]],
     [[625,593],[724,474],[774,337],[790,240]],
     [[774,337],[874,381],[952,389]],
@@ -36,8 +36,9 @@ window.ParkWorld = (() => {
     [[568,525],[529,466],[437,458],[350,476]]
   ].map(path=>smooth(smooth(path)));
   const pond = smooth(smooth([[838,274],[883,254],[937,271],[962,311],[929,348],[864,349],[827,314],[838,274]]));
+  const lamps=[[918,779],[775,652],[527,541],[621,642],[732,566],[413,527],[350,397],[713,359],[824,428],[945,679],[201,373],[522,715]];
   const fountain = [659,508];
-  const start = { x:894, y:838 };
+  const start = { x:905, y:862 };
 
   function inPolygon(x, y, points) {
     let inside = false;
@@ -52,8 +53,9 @@ window.ParkWorld = (() => {
   function canWalk(x, y, height = 0) {
     return inPolygon(x, y, land) && !inPolygon(x, y, pond)
       && Math.hypot(x - fountain[0], y - fountain[1]) > 37
-      && stops.every(stop => stop.id === 'pond' || (stop.id === 'bench' && height > 26)
-        || Math.hypot(x - stop.x, y - stop.y) > (stop.id === 'bench' ? 27 : 51))
+      && stops.every(stop => stop.id === 'pond' || (stop.id==='welcome' ? [-64,64].every(d=>Math.hypot(x-stop.x-d*Math.cos(.48),y-stop.y+d*Math.sin(.48))>20) : (stop.id === 'bench' && height > 26)
+        || Math.hypot(x - stop.x, y - stop.y) > (stop.id === 'bench' ? 27 : 54)))
+      && lamps.every(([a,b])=>Math.hypot(x-a,y-b)>12)
       && trees.every(tree => Math.hypot(x - tree.x, y - tree.y) > 15);
   }
 
@@ -68,7 +70,7 @@ window.ParkWorld = (() => {
     return Math.hypot(x - ax - dx * t, y - ay - dy * t);
   }
 
-  const greens = ['#528040','#7d963c','#326346','#95aa46','#447747'];
+  const greens = ['#cf7032','#d9a437','#528040','#7d963c','#326346','#95aa46','#447747'];
   let seed = 1557;
   function random() {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -83,9 +85,11 @@ window.ParkWorld = (() => {
     if (paths.some(path => path.slice(1).some((point, j) => groundDistance(x, y, path[j], point) < 55))) continue;
     if (Math.hypot(x - fountain[0], y - fountain[1]) < 92) continue;
     if (stops.some(stop => Math.hypot(x - stop.x, y - stop.y) < 107)) continue;
+    if(lamps.some(([a,b])=>Math.hypot(x-a,y-b)<34))continue;
     if (trees.some(tree => Math.hypot(x - tree.x, y - tree.y) < 60)) continue;
     trees.push({ x, y, size:.65 + random() * .55, color:greens[Math.floor(random() * greens.length)], pine:random() > .63 });
   }
+  for(const tree of trees)if(tree.x>980 && tree.x<1000 && tree.y>850)tree.x+=60;
   for (let i = 0; i < 540; i++) {
     const x = 70 + random() * 1080;
     const y = 90 + random() * 860;
@@ -367,5 +371,5 @@ window.ParkWorld = (() => {
     return { resize, draw, pick, is3D:false };
   }
 
-  return { stops, start, canWalk, create, geometry:{ land, paths, pond, fountain, trees, speckles } };
+  return { stops, start, canWalk, create, geometry:{ lamps, land, paths, pond, fountain, trees, speckles } };
 })();

@@ -14,20 +14,20 @@
 </head>
 <body>
   <main class="game" id="game" aria-label="Ashar’s Park game">
-    <canvas id="world" tabindex="0" aria-label="Third-person park. Use WASD to walk, Shift to run, Space to jump, E to interact, M for the map, and Escape for the menu. Drag to look around."></canvas>
+    <canvas id="world" tabindex="0" aria-label="Third-person park. Use WASD to walk, Shift to run, Space to jump, E to interact, M for the map, and Escape for the menu. Drag to look around and scroll to zoom."></canvas>
     <header class="game-hud">
       <div class="hud-title">
-        <span class="park-mark" aria-hidden="true">✦</span>
-        <div><h1>Ashar’s Park</h1><span id="stamp-count">0 / 12 stops visited</span></div>
+        <span class="park-mark" aria-hidden="true">A</span>
+        <div><h1>AASHUVERSE</h1><span id="stamp-count">0 / 12 stops visited</span></div>
       </div>
       <nav aria-label="Game controls" class="hud-tools">
         <button class="world-button" id="map-button" type="button">Map <kbd>M</kbd></button>
-        <button class="world-button" id="center-button" type="button" aria-pressed="false">Overview</button>
+        <button class="world-button" id="center-button" type="button" aria-pressed="false">Aerial</button>
         <button class="world-button" id="menu-button" type="button">Menu <kbd>Esc</kbd></button>
       </nav>
     </header>
     <button class="minimap" id="minimap-button" type="button" aria-label="Open park map">
-      <canvas id="minimap" width="208" height="162" aria-hidden="true"></canvas>
+      <canvas id="minimap" width="320" height="320" aria-hidden="true"></canvas>
       <span id="waypoint-label">Welcome Gate</span>
     </button>
     <div class="game-footer">

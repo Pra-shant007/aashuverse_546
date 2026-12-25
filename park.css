@@ -111,3 +111,35 @@ dialog::backdrop { background:#07100ddc; }
   .hud-title { border-radius:8px; }
   .map-list { grid-template-columns:1fr; }
 }
+
+/* Keep navigation clear of the scene and touch movement pad. */
+.hud-title,.world-button,.desktop-controls,#world-status,.joystick {
+  background:#102029dc; border:1px solid #ffffff38; box-shadow:0 3px 14px #101c2630;
+}
+.hud-title h1 { font:900 clamp(.82rem,1.45vw,1.12rem)/1.2 system-ui; letter-spacing:.075em; }
+.park-mark { background:#ffae4b; color:#132430; font:italic 1000 1.35rem/1 system-ui; border-radius:50%; }
+#stamp-count { color:#e0e7e4; }
+#interact-button:not(:disabled) { background:#ffb252; color:#192631; border-color:#ffcd8a; }
+.minimap { top:auto; left:max(1.25rem,env(safe-area-inset-left)); bottom:5rem; width:clamp(128px,12vw,176px); border:none; overflow:visible; box-shadow:none; background:none; }
+.minimap canvas { border-radius:50%; border:4px solid #162832ed; outline:1px solid #fffb; box-shadow:0 4px 14px #16252e69; }
+.minimap span { text-align:center; margin:.38rem auto 0; border-radius:6px; background:#102029ea; color:#ffd08a; font:600 .68rem/1.35 system-ui; white-space:normal; }
+#world:focus-visible {outline:none}
+@media(pointer:coarse),(max-width:760px){
+  .minimap { width:102px; bottom:7rem; left:1rem; }
+  .minimap span {font-size:.61rem; padding:.25rem;}
+}
+@media(max-width:530px){
+  .minimap {width:86px; left:.7rem;}
+  .hud-title {padding:.5rem;}
+  .park-mark {display:none}
+  .hud-tools {gap:.2rem}
+  .hud-tools button {font-size:.72rem;padding:.4rem}
+  .interaction {max-width:65vw;}
+  #world-status {font-size:.72rem;}
+}
+@media(max-height:500px){
+  .minimap {width:78px;left:auto;right:1rem;top:4.7rem;bottom:auto}
+  .minimap span{display:none}
+}
+
+.game.aerial .minimap {display:none}
