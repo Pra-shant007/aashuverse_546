@@ -1,13 +1,15 @@
 window.ParkLife=(()=>{
   // Keep each visitor on an uninterrupted stretch of trail, including at bends.
   const visitors=[
-    ['Mira','Park guide','gyani',0,'#128480','Looking for the coaching demo? Maya needs help speaking up in meetings. Try asking what gets in her way.'],
+    ['Mira','Park guide','gyani',5,'#128480','Looking for the coaching demo? Maya needs help speaking up in meetings. Try asking what gets in her way.'],
     ['Dev','Runner','fit',1,'#ce4142','The gym counts a full squat when you return to standing. You can try it with the slider, too.'],
     ['Nila','Illustrator','gesture',3,'#8357b8','The drawing deck has a constellation puzzle. Connect all five stars without lifting your pen.'],
     ['Kabir','Technician','repair',6,'#e2aa2d','A rover has stopped near the repair shed. Read the sensors before swapping any parts.'],
     ['Ira','Recruiter','career',7,'#3179bd','Try the résumé challenge. A specific tool and a measurable result make a stronger bullet.'],
-    ['Arun','Trail runner','skills',2,'#d15187','The workshop has a breakdown of the tools behind each project.'],
-    ['Zoya','Arcade regular','arcade',5,'#458761','At the arcade, rotate the connectors until the lamp lights up. The centre tile matters.'],
+    ['Arun','Trail runner','skills',9,'#d15187','The workshop has a breakdown of the tools behind each project.'],
+    ['Zoya','Arcade regular','arcade',8,'#458761','At the arcade, rotate the connectors until the lamp lights up. The centre tile matters.'],
+    ['Anya','Campus guide','education',10,'#955a3a','University Hall has three desks. Try finding 89 in two probes at the Search lab.'],
+    ['Neil','Studio guide','experience',4,'#19659c','Try booking a session in the GyaniSays simulation. Sharing a report requires permission first.'],
     ['Ashar','Portfolio guide','welcome',0,'#ef641f','Ask me about my projects.']
   ];
   function trail(path){
@@ -62,8 +64,28 @@ window.ParkLife=(()=>{
       mesh('cube',metal,0,0,3.4,1.1,1,7,pivot);
       mesh('cube',chrome,0,0,7,6,1.6,2,pivot);
     }
+    const cart=joint(avatar,0,0),tyres=[];
+    mesh('cube',metal,0,11,0,45,7,69,cart);
+    mesh('cube','#127168',0,20,-26,48,16,21,cart);
+    mesh('cube','#f7ddab',0,28,8,40,6,18,cart);
+    mesh('cube','#f7ddab',0,38,17,40,20,5,cart);
+    mesh('cube','#147972',0,21,29,47,18,11,cart);
+    mesh('cube',yellow,0,22,35,16,6,1,cart);
+    for(const side of [-1,1]){
+      mesh('cube','#fff9cf',side*16,22,-37,10,7,2,cart);
+      mesh('cube','#f55945',side*17,22,35,9,6,2,cart);
+      for(const end of [-1,1]){
+        const tyre=joint(cart,side*22,9,end*23);tyres.push(tyre);
+        rod(tyre,[-4,0,0],[4,0,0],9,metal);
+        rod(tyre,[-4.5,0,0],[4.5,0,0],5,chrome);
+        mesh('cube',metal,side*4.6,0,0,1,2,8,tyre);
+      }
+    }
+    rod(cart,[0,20,-20],[0,36,-13],2,metal);
+    rod(cart,[-13,36,-13],[13,36,-13],2,metal);
     let roll=0;
     function ride(player,dt){
+      cart.visible=player.ride==='cart';
       bike.visible=player.ride==='bike';
       deck.visible=player.ride==='board';
       hips.rotation.y=0;
@@ -71,6 +93,15 @@ window.ParkLife=(()=>{
       if(!player.ride)return;
       const speed=Math.hypot(player.vx,player.vy);
       roll+=speed*dt/12;
+      if(cart.visible){
+        tyres.forEach(t=>t.rotation.x=-roll*12/9);
+        hips.position.set(0,34,6);torso.rotation.set(-.12,0,0);head.rotation.set(.1,0,0);
+        for(const {arm,elbow,thigh,knee,foot} of limbs){
+          thigh.rotation.x=1.42;knee.rotation.x=-1.42;foot.rotation.x=0;
+          arm.rotation.set(.85,0,0);elbow.rotation.x=.7;
+        }
+        return;
+      }
       const cycling=bike.visible,turn=player.bank||0;
       deck.rotation.x=player.lift*.00085;
       wheels.forEach(w=>w.rotation.x=-roll);
@@ -94,7 +125,8 @@ window.ParkLife=(()=>{
     }
     const people=visitors.map(([name,role,id,path,color,hint],index)=>{
       const sitting=index===6;
-      const points=name==='Ashar'?[[819,826]]:sitting?[[702,746]]:trail(geometry.paths[path]).slice(index===0?53:0);
+      const {gate,bench}=geometry;
+      const points=name==='Ashar'?[[gate.x-35,gate.y+62]]:sitting?[[bench.x+14,bench.y+5]]:trail(geometry.paths[path]);
       const root=joint(scene,0,0);
       const pelvis=joint(root,0,30);
       const skin=['#b96c49','#78412e','#e2a87c'][index%3];

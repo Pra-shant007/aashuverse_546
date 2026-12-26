@@ -8,21 +8,24 @@
   <title>Ashar’s Park</title>
   <link rel="stylesheet" href="park.css">
   <script defer src="assets/three.min.js"></script>
+  <script defer src="park-halls.js"></script>
   <script defer src="park-world.js"></script>
   <script defer src="park-life.js"></script>
   <script defer src="park-scene.js"></script>
   <script defer src="park-missions.js"></script>
   <script defer src="park-extras.js"></script>
+  <script defer src="park-film.js"></script>
+  <script defer src="park-profile.js"></script>
   <script defer src="park.js"></script>
 </head>
 <body>
   <main class="game" id="game" aria-label="Ashar’s Park game">
     <canvas id="world" tabindex="0" aria-label="Third-person park. Use WASD to walk, Shift to run, Space to jump, E to interact, M for the map, and Escape for the menu. Drag to look around and scroll to zoom."></canvas>
     <header class="game-hud">
-      <div class="hud-title">
+      <button class="hud-title" id="profile-open" type="button" aria-label="Open recruiter mode" title="Recruiter mode (R)">
         <span class="park-mark" aria-hidden="true">A</span>
-        <div><h1>AASHUVERSE</h1><span id="stamp-count">0 / 12 stops visited</span></div>
-      </div>
+        <span><strong>AASHUVERSE</strong><span class="recruiter-hint">Recruiter mode ↗</span></span>
+      </button>
       <nav aria-label="Game controls" class="hud-tools">
         <button class="world-button" id="map-button" type="button">Map <kbd>M</kbd></button>
         <button class="world-button" id="center-button" type="button" aria-pressed="false">Aerial</button>
@@ -30,6 +33,7 @@
       </nav>
     </header>
     <button id="missions" class="world-button" type="button">Missions</button>
+    <span id="stamp-count" hidden>0 / 15 stops visited</span>
     <div class="trail-tools">
       <button type="button" class="world-button" id="ride" title="Cycle rides with V">Ride <kbd>V</kbd></button>
       <button type="button" class="world-button" id="sound" aria-pressed="false">Sound off</button>
@@ -60,6 +64,72 @@
     <noscript><div class="no-script">Enable JavaScript to play Ashar’s Park. <a href="assets/ashar-resume.pdf" download>Download Ashar’s résumé</a>.</div></noscript>
   </main>
 
+  <section id="film" aria-label="Cinematic park tour" hidden>
+    <div class="film-top">
+      <div id="film-caption"></div>
+      <button id="film-exit" type="button">Skip intro</button>
+    </div>
+    <div class="film-brand">
+      <div>ASHAR KUMAR PRASHANT</div>
+      <strong>AASHU<span>VERSE</span></strong>
+      <p>Explore my world</p>
+    </div>
+    <div class="film-bottom">
+      <div id="film-story" aria-live="polite">
+        <small id="film-stack"></small>
+        <h2 id="film-title"></h2>
+        <p id="film-copy"></p>
+      </div>
+      <div class="film-buttons">
+        <button id="film-enter" class="film-primary" type="button">Enter park ↗</button>
+        <button id="film-tour" type="button">30s project tour</button>
+        <button id="film-prev" type="button" aria-label="Previous project">←</button>
+        <button id="film-pause" type="button">Pause</button>
+        <button id="film-next" type="button" aria-label="Next project">→</button>
+      </div>
+    </div>
+    <div class="film-track"><div id="film-progress"></div></div>
+  </section>
+  <dialog id="profile" aria-labelledby="profile-title">
+    <div class="profile-wrap">
+      <header class="profile-bar">
+        <span>AASHU<b>VERSE</b></span>
+        <button type="button" id="profile-tour">▷ 30s tour</button>
+        <button type="button" id="profile-close">Enter park ↗</button>
+      </header>
+      <section class="profile-hero">
+        <svg aria-hidden="true" viewBox="0 0 420 220" preserveAspectRatio="xMaxYMax meet">
+          <defs>
+            <linearGradient id="dusk" x2="0" y2="1"><stop stop-color="#efa352"/><stop offset="1" stop-color="#eb6042"/></linearGradient>
+            <path id="fir" d="M0 0l-8 19h4l-8 14h6l-10 16h14v8h4v-8h14L6 33h6L4 19h4z"/>
+          </defs>
+          <circle fill="url(#dusk)" cx="278" cy="102" r="73"/>
+          <path fill="#557968" d="M0 208L160 90l63 37 35-18 40 28 75-71 62 28V220H0Z"/>
+          <path fill="#315c54" d="M0 220L167 135l95 31 62-28 47 6 65-54v130Z"/>
+          <path fill="#183b35" d="M0 220l158-37 72 4 52-21 36 9 111-38v83Z"/>
+          <g fill="#0d2926"><use href="#fir" transform="translate(384 51) scale(3)"/><use href="#fir" transform="translate(337 94) scale(2.3)"/><use href="#fir" transform="translate(300 133) scale(1.65)"/><use href="#fir" transform="translate(124 131) scale(1.6)"/><use href="#fir" transform="translate(163 152) scale(1.25)"/><path d="M0 214q210-32 420-11v17H0Z"/></g>
+          <path fill="none" stroke="#112d2a" stroke-width="3" d="M210 56q9-3 15 5 4-10 15-10m6 18q8-3 12 4 5-8 12-9"/>
+        </svg>
+        <div class="profile-kicker">FULL-STACK DEVELOPER</div>
+        <h1 id="profile-title">Ashar Kumar Prashant</h1>
+        <p>React interfaces, Node.js APIs and browser-based computer vision.</p>
+        <div class="profile-links" id="contact-links"></div>
+      </section>
+      <section class="profile-work">
+        <h2>Selected projects</h2>
+        <div class="profile-split">
+          <nav id="project-index" aria-label="Select a project"></nav>
+          <article id="project-sheet" aria-live="polite"></article>
+        </div>
+      </section>
+      <section class="profile-history">
+        <h2>Experience & recognition</h2>
+        <div id="work-history"></div>
+        <h2>Education</h2>
+        <p>B.Tech in Computer Science · Dr. A.P.J. Abdul Kalam Technical University, Lucknow · Expected 2028</p>
+      </section>
+    </div>
+  </dialog>
   <dialog id="info" aria-labelledby="dialog-title">
     <div class="dialog-inner">
       <button class="dialog-close" id="dialog-close" type="button" aria-label="Close">×</button>
@@ -71,3 +141,4 @@
   </dialog>
 </body>
 </html>
+

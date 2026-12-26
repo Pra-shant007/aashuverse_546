@@ -2,9 +2,13 @@ window.ParkScene = (() => {
   function create(canvas, reducedMotion) {
     const T = window.THREE;
     const { geometry, stops } = ParkWorld;
-    const { paths, pond, trees, speckles } = geometry;
+    const { paths, pond, trees, speckles, spacing, expand } = geometry;
+    const {zones,pondCenter:[pondX,pondZ]}=geometry;
     const renderer = new T.WebGLRenderer({ canvas, antialias:true });
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.65));
+    let quality='Auto';
+    try{quality=localStorage.getItem('park-quality')||quality}catch{}
+    const pixelLimit=()=>Math.min(devicePixelRatio,quality==='Eco'?.85:quality==='High'?2:1.65);
+    renderer.setPixelRatio(pixelLimit());
     renderer.outputColorSpace = T.SRGBColorSpace;
     const scene = new T.Scene();
     const sky='#ffeed6';
@@ -19,7 +23,7 @@ window.ParkScene = (() => {
     const ambient=new T.HemisphereLight('#e3efff','#b2ac90',1.85);
     scene.add(ambient);
     const sun=new T.DirectionalLight('#ffe1bb',2.25);
-    sun.position.set(-320,1030,860);
+    sun.position.set(-1260,2060,1210);
     sun.target.position.set(620,0,510);
     scene.add(sun,sun.target);
     const camera = new T.PerspectiveCamera(58, 1, 2, 2650);
@@ -77,6 +81,14 @@ window.ParkScene = (() => {
     const lawn=document.createElement('canvas');
     lawn.width=lawn.height=2048;
     const g=lawn.getContext('2d');
+    const [minX,minZ]=expand([0,0]);
+    const texel=1.6/spacing;
+    function pixelAt(x,z){
+      return 4*(Math.floor((z-minZ)*texel)*2048+Math.floor((x-minX)*texel));
+    }
+    function worldTransform(){
+      g.setTransform(texel,0,0,texel,-minX*texel,-minZ*texel);
+    }
     g.scale(1.6,1.6);
     g.fillStyle='#85aa54';
     g.fillRect(0,0,1280,1280);
@@ -92,6 +104,7 @@ window.ParkScene = (() => {
       g.fillStyle=i%2?'#fff69439':'#264f2133';
       g.fillRect(rand()*1280,rand()*1280,.7,1+rand()*2);
     }
+    g.save();worldTransform();
     const trails=new Path2D();
     for(const path of paths){
       trails.moveTo(...path[0]);
@@ -103,6 +116,26 @@ window.ParkScene = (() => {
       g.setLineDash(w===72?[9,.6]:[]);
       g.stroke(trails);
     }
+    // A stone compass with coloured inlays pointing to the eight gates.
+    g.translate(620,510);
+    for(const [r,c] of [[212,'#857055'],[208,'#fce0ae'],[199,'#a88059'],[195,'#dbc49e'],[145,'#f4dbaf'],[140,'#9b7553'],[137,'#eed7b3'],[80,'#ae8256'],[74,'#4e7870'],[65,'#ffe4a9']]){
+      g.beginPath();g.arc(0,0,r,0,Math.PI*2);g.fillStyle=c;g.fill();
+    }
+    for(const {angle,color} of zones){
+      g.save();g.rotate(angle);
+      for(const side of [-1,1]){
+        g.fillStyle='#aa805a';g.fillRect(side*28-3,-692,6,480);
+        g.fillStyle=color;g.fillRect(side*28-2,-692,4,480);
+        g.beginPath();g.moveTo(0,-135);g.lineTo(side*19,-76);g.lineTo(0,-83);
+        g.fillStyle=side===1?'#47736d':'#70938a';g.fill();
+      }
+      for(const d of [166,330,510]){
+        g.fillStyle='#624631';g.beginPath();g.moveTo(-16,-d);g.lineTo(0,-d-14);g.lineTo(16,-d);g.lineTo(0,-d-6);g.fill();
+        g.fillStyle=color;g.fillRect(-9,-d+4,18,5);
+      }
+      g.restore();
+    }
+    g.restore();
     for(let i=0;i<175000;i++){
       g.fillStyle=i%2?'#ffffff34':'#37271324';
       g.fillRect(rand()*1280,rand()*1280,rand()*1.7,.8);
@@ -114,8 +147,10 @@ window.ParkScene = (() => {
       g.fillStyle=grad;
       g.fillRect(x-r,z-r,r*2,r*2);
     }
+    g.save();worldTransform();
     for(const t of trees) contact(t.x,t.y,36);
     for(const s of stops) contact(s.x,s.y,s.prop?52:90);
+    g.restore();
     for(const [x,z,a,b] of [[0,0,0,86],[0,0,65,0],[1280,0,1170,0],[0,1280,0,960]]){
       const edge=g.createLinearGradient(x,z,a,b);
       edge.addColorStop(0,'#77994e');edge.addColorStop(1,'#77994e00');
@@ -124,19 +159,20 @@ window.ParkScene = (() => {
     const turf=new T.CanvasTexture(lawn);
     turf.colorSpace=T.SRGBColorSpace;
     turf.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
-    const floor=new T.Mesh(new T.PlaneGeometry(1280,1280),new T.MeshStandardMaterial({map:turf}));
-    floor.position.set(640,0,640);
+    const floor=new T.Mesh(new T.PlaneGeometry(1280*spacing,1280*spacing),new T.MeshStandardMaterial({map:turf}));
+    const [cx,cz]=expand([640,640]);
+    floor.position.set(cx,0,cz);
     floor.rotation.x=-Math.PI/2;
     scene.add(floor);
-    mesh('cube','#77994e',620,-22,516,4500,40,4500);
+    mesh('cube','#77994e',620,-22,516,6800,40,6800);
     for(let i=0;i<36;i++){
       const a=i*2.4;
-      mesh('hill',i%2?'#537e66':'#658e68',620+Math.cos(a)*1450,-62,510+Math.sin(a)*1450,360+rand()*260,160+rand()*270,420);
+      mesh('hill',i%2?'#537e66':'#658e68',620+Math.cos(a)*2400,-62,510+Math.sin(a)*2170,360+rand()*260,160+rand()*270,420);
     }
-    groundShape(pond.map(([x,z])=>[894+(x-894)*1.14,301+(z-301)*1.16]),'#bea677',.5);
+    groundShape(pond.map(([x,z])=>[pondX+(x-pondX)*1.14,pondZ+(z-pondZ)*1.16]),'#bea677',.5);
     groundShape(pond,'#5a9999',1.1);
-    groundShape(pond.map(([x,z])=>[894+(x-894)*.83,301+(z-301)*.81]),'#69a8a3',1.3);
-    const ripples = [[865,292],[905,289],[924,323]].map(([x,z]) => {
+    groundShape(pond.map(([x,z])=>[pondX+(x-pondX)*.83,pondZ+(z-pondZ)*.81]),'#69a8a3',1.3);
+    const ripples = [[pondX-63,pondZ-26],[pondX+16,pondZ-35],[pondX+67,pondZ+30]].map(([x,z]) => {
       const ripple = new T.Mesh(new T.RingGeometry(13,14,22),new T.MeshBasicMaterial({color:'#bdd8bf',transparent:true,opacity:.55,side:T.DoubleSide}));
       ripple.rotation.x=-Math.PI/2;
       ripple.position.set(x,2,z);
@@ -164,7 +200,7 @@ window.ParkScene = (() => {
         parts.push(instance.matrix.clone());
       }
       branch([0,0,0],[2,56,0],4.5);
-      const count=(x<55||x>1175||z<65||z>960)?16:pine?30:43;
+      const count=(x<minX+55||x>minX+1175*spacing||z<minZ+65||z>minZ+960*spacing)?16:pine?30:43;
       const leaves=new T.InstancedMesh(shapes.foliage,material('#ffffff'),count);
       for(let i=0;i<count;i++){
         const a=i*2.4+x, t=i/count;
@@ -182,18 +218,24 @@ window.ParkScene = (() => {
       }
       const bark=new T.InstancedMesh(shapes.trunk,material('#705039'),parts.length);
       parts.forEach((m,i)=>bark.setMatrixAt(i,m));
+      // Keep the full silhouettes but use fewer triangles for distant foliage.
       canopy.add(leaves,bark);
     }
+    const lowLeaves=new T.IcosahedronGeometry(1,0);
     trees.forEach(tree);
     for(let i=0;i<68;i++){
       const a=i*2.4;
-      tree({x:620+Math.cos(a)*(780+rand()*120),y:512+Math.sin(a)*(665+rand()*120),size:1.2+rand(),pine:i%3===0,color:'#538044'});
+      tree({x:620+Math.cos(a)*spacing*(800+rand()*120),y:512+Math.sin(a)*spacing*(680+rand()*120),size:1.2+rand(),pine:i%3===0,color:'#538044'});
     }
     const plants=new T.InstancedMesh(shapes.rock,material('#ffffff'),speckles.length*6);
     const pixels=g.getImageData(0,0,2048,2048).data;
     let n=0;
+    const underFloor=(x,z)=>stops.some(s=>s.studio&&Math.hypot(x-s.x,z-s.y)<150)||geometry.halls.some(h=>{
+      const [u,v]=h.local(x,z);return Math.abs(u)<206&&v<6&&v> -280;
+    });
     for(const dot of speckles){
-      const idx=4*(Math.floor(dot.y*1.6)*2048+Math.floor(dot.x*1.6));
+      if(underFloor(dot.x,dot.y))continue;
+      const idx=pixelAt(dot.x,dot.y);
       if(pixels[idx]>pixels[idx+1])continue;
       for(let j=0;j<6;j++){
         const bloom=j===0 && dot.bright;
@@ -262,9 +304,69 @@ window.ParkScene = (() => {
     const fountains=[];
     const buildings=[];
     let arch;
+    const hallViews=[];
+    function studio(stop){
+      const [name,tint,icon]={
+        gyani:['GYANISAYS','#157967','COACH'],
+        repair:['REPAIR AI','#b94729','FIX'],
+        gesture:['GESTURE BOARD','#784192','DRAW'],
+        fit:['FITCOACH AI','#51752d','MOVE'],
+        career:['CAREERFORGE','#275998','SCORE']
+      }[stop.id];
+      const part=()=>{
+        const o=new T.Group();o.position.set(stop.x,0,stop.y);o.rotation.y=stop.rotation;scene.add(o);return o;
+      };
+      const face=part(),room=part(),back=part(),sides=[part(),part()];
+      const box=(o,c,x,y,z,w,h,d)=>mesh('cube',c,x,y,z,w,h,d,o);
+      const dark='#15283a';
+      box(room,'#b9c2af',0,.2,-56,180,1,114);
+      box(room,tint,0,.8,-50,68,.2,100);
+      box(back,dark,0,62,-115,184,124,6);
+      box(back,tint,0,76,-110,145,70,6);
+      const screen=new T.Group();screen.position.z=-105;back.add(screen);
+      board(screen,icon+'   /   E',82,.2,123,26,cream,dark);
+      if(stop.id==='fit'){
+        box(room,cream,0,48,-96,75,3,4);
+        for(const x of [-30,30])box(room,dark,x,48,-96,8,16,15);
+      }else if(stop.id==='gesture'){
+        for(let i=0;i<7;i++)box(room,['#ffb058','#dd5479','#69ded4'][i%3],i*10-30,45,-96,8,9,14);
+      }else if(stop.id==='repair'){
+        for(const x of [-22,0,22])box(room,x?'#ffc044':'#4bf0ba',x,47,-96,16,13,16);
+      }else{
+        box(room,dark,0,51,-99,39,22,3);
+        box(room,'#95dcd9',0,51,-97,35,18,1);
+        for(let i=0;i<3;i++)box(room,tint,-4,55-i*4,-96,24-i*4,1,1);
+        box(room,dark,0,41,-89,42,2,13);
+      }
+      box(room,dark,0,19,-96,86,38,25);
+      box(room,cream,0,39,-96,92,3,30);
+      for(let j=0;j<5;j++)box(room,tint,-32+j*16,26,-83,9,9,2);
+      for(const side of [-1,1]){
+        const wall=sides[side===1?1:0];
+        box(wall,dark,side*90,62,-56,6,124,122);
+        for(let i=0;i<5;i++)box(wall,tint,side*86,60,-10-i*21,9,85,14);
+        box(face,tint,side*67,48,0,45,96,9);
+        for(let j=0;j<3;j++)box(face,cream,side*67,32+j*14,6,28,4,3);
+      }
+      box(face,dark,0,110,0,194,34,16);
+      board(face,name,110,8.3,188,30,cream,tint);
+      box(face,tint,0,129,-53,204,6,145);
+      for(let j=-4;j<=4;j++)box(face,j%2?tint:cream,j*21,132,16,21,6,24);
+      hallViews.push((p,cam,high)=>{
+        const [u,v]=stop.local(p.x,p.y),[a,b]=stop.local(cam.x,cam.z);
+        const near=Math.abs(u)<100&&v<115&&v> -121;
+        face.visible=high||!(near&&v<10||Math.abs(a)<107&&b<8&&b> -142);
+        back.visible=high||!near||b> -110;
+        sides[0].visible=high||!near||a> -82;
+        sides[1].visible=high||!near||a<82;
+        return near&&v<0;
+      });
+    }
     function station(stop){
       const {id,color,x,y:z}=stop;
       sign(stop);
+      if(stop.studio){studio(stop);return;}
+      if(stop.desks){hallViews.push(ParkHalls.build(stop,{T,scene,mesh,board}));return;}
       if(id==='pond')return;
       const group=new T.Group();
       group.position.set(x,0,z);
@@ -283,7 +385,7 @@ window.ParkScene = (() => {
       }
       if(id==='welcome'){
         arch=group;
-        group.rotation.y=.48;
+        group.rotation.y=0;
         for(const side of [-1,1]){
           const a=side*64;
           box(timber,a,54,0,11,108,12);
@@ -300,6 +402,16 @@ window.ParkScene = (() => {
         box(timber,0,113,0,127,24,10);
         board(group,'A A S H A R ’ S   P A R K',113,5.2,122,21);
         roof(87,129,34,19,slate);
+        return;
+      }
+      if(id==='awards'){
+        for(const [r,y,h,c] of [[53,4,8,slate],[41,14,13,cream],[31,32,25,iron],[35,48,7,cream],[11,68,42,'#f4ae38'],[36,110,4,'#ffe290']])drum(c,0,y,0,r,h);
+        mesh('trunk','#f2af37',0,91,0,36,37,36,group).rotation.x=Math.PI;
+        for(const side of [-1,1]){
+          const handle=new T.Mesh(new T.TorusGeometry(17,4,8,24),material('#ffcb5c'));
+          handle.position.set(side*31,94,0);group.add(handle);
+        }
+        board(group,'WE4X  /  WINNER',33,32,94,20);
         return;
       }
       if(id==='bench'){
@@ -328,9 +440,10 @@ window.ParkScene = (() => {
         return;
       }
       buildings.push({group,stop});
+      group.rotation.y=stop.rotation;
       group.scale.y=1.38;
       const open=['fit','gesture','experience'].includes(id);
-      const accent={gyani:'#9e452d',skills:'#3d6078',career:'#277066',repair:'#ad4c31',arcade:'#663957'}[id]||slate;
+      const accent={gyani:'#9e452d',skills:'#3d6078',career:'#277066',repair:'#ad4c31',arcade:'#663957',education:'#964d37',awards:'#876321',contact:'#a34e63'}[id]||slate;
       box('#907d68',0,2,0,94,4,79);
       for(let j=-5;j<=5;j++)box(cedar,0,5,j*7,94,2,6.7);
       for(const a of [-39,39])for(const d of [-29,29]){
@@ -375,16 +488,96 @@ window.ParkScene = (() => {
         box(timber,0,60,0,92,12,72);
       }
       box(iron,0,60,0,88,15,76);
-      board(group,({gyani:'GYANISAYS',fit:'FITCOACH',gesture:'ART STUDIO',experience:'TIMELINE',repair:'REPAIR AI',career:'CAREERFORGE',skills:'WORKSHOP',arcade:'ARCADE'})[id],60,38.2,86,14,color);
+      board(group,({gyani:'GYANISAYS',fit:'FITCOACH',gesture:'ART STUDIO',experience:'TIMELINE',repair:'REPAIR AI',career:'CAREERFORGE',skills:'WORKSHOP',arcade:'ARCADE',education:'UNIVERSITY',awards:'HALL OF FAME',contact:'CONTACT CAFE'})[id],60,38.2,86,14,color);
     }
     stops.forEach(station);
+    const gates=[];
+    for(const zone of zones){
+      const {x,y:z,angle,key,title,color}=zone;
+      const group=new T.Group();
+      group.position.set(x,0,z);
+      group.rotation.y=-angle;
+      scene.add(group);
+      gates.push({group,zone});
+      sign(zone);
+      const box=(c,a,b,d,w,h,l)=>mesh('cube',c,a,b,d,w,h,l,group);
+      const classic=['campus','awards'].includes(key);
+      const modern=['city','lab','work'].includes(key);
+      const base=classic?'#ecd3aa':modern?slate:timber;
+      const trim=classic?'#deae5c':modern?color:cedar;
+      const panel={campus:'#702e21',work:'#163451',city:'#642820',lab:'#0b4448',garden:'#234528',play:'#492668',contact:'#73364a',awards:'#473221'}[key];
+      for(const side of [-1,1]){
+        const a=side*80;
+        box(base,a,55,0,18,110,20);
+        for(const h of [5,15,94,105])box(h===15?trim:base,a,h,0,h===5?32:26,8,29);
+        for(const face of [-1,1]){
+          box(trim,a,55,face*10.4,5,68,1);
+          box(iron,a,64,face*13,11,23,6);
+          box('#ffdd91',a,64,face*14,8,17,6);
+        }
+        if(classic){
+          for(const dx of [-6,0,6])mesh('cylinder',base,a+dx,55,0,5,71,5,group);
+          box(panel,side*51,137,0,103,8,30).rotation.z=-side*.28;
+          box(trim,side*51,143,0,103,3,31).rotation.z=-side*.28;
+          box(base,side*23,133,0,46,13,15);
+          if(side===1){
+            box(panel,0,146,0,8,13,28);
+            box(trim,0,157,0,10,5,34);
+            if(key==='campus'){
+              box(iron,0,172,0,2,29,2);
+              box(panel,14,179,0,27,12,2);
+            }
+          }
+          if(key==='awards'){box(trim,a,130,0,9,10,9);mesh('rock',trim,a,142,0,10,14,10,group);}
+        }else if(modern){
+          const levels=key==='city'?4:key==='work'?3:0;
+          if(key==='lab'){
+            box(iron,side*53,135,0,92,13,16);
+            for(const i of [26,56,86]){
+              box(trim,side*i,143,0,4,24,5);
+              mesh('rock',color,side*i,155,0,6,6,6,group);
+            }
+          }
+          if(key==='work'){
+            box(slate,side*33,133,0,66,13,12);
+            box(trim,side*33,141,0,66,3,12);
+          }
+          for(let i=0;i<levels;i++){
+            const h=20+9*i;
+            box(iron,side*(95-i*10),124+h/2,0,9,h,16);
+            for(let j=0;j<h-6;j+=8)box(color,side*(95-i*10),128+j,0,5,3,17);
+          }
+          box(trim,side*58,88,0,42,5,10).rotation.z=-side*.79;
+        }else if(key==='garden'){
+          for(let i=0;i<7;i++){
+            const b=side*(87-13*i);
+            mesh('foliage',i%2?'#386f41':'#669447',b,126+i%3*4,0,17,14,15,group);
+            mesh('rock',i%2?'#ffd591':'#f18e74',b,128,14,4,4,3,group);
+          }
+        }else if(key==='contact'){
+          for(let j=0;j<8;j++)box(j%2?cream:color,side*(6+j*12),127,0,12,9,40);
+          box(cedar,side*49,136,0,101,5,36).rotation.z=-side*.14;
+        }else{
+          for(let i=0;i<5;i++){
+            box(panel,side*(90-i*18),125+i*2,0,18,6+i*4,11);
+            box(i%2?color:'#ffc05c',side*(90-i*18),131+i*4,0,16,12,13);
+          }
+          if(side===1)box(panel,0,136,0,22,23,11);
+          for(let i=0;i<5;i++)box(i%2?color:cream,a,27+i*13,0,20,5,22);
+        }
+      }
+      box(panel,0,109,0,202,32,23);
+      for(const h of [93,125])box(trim,0,h,0,211,4,26);
+      board(group,title.toUpperCase(),109,16,186,29,color,panel);
+    }
     // Cut a single grass mesh from the same painted lawn mask as the flower beds.
     const blades=[], hues=[];
     for(let i=0;i<24000;i++){
-      const x=65+rand()*1100,z=95+rand()*830;
-      const idx=4*(Math.floor(z*1.6)*2048+Math.floor(x*1.6));
+      const [x,z]=expand([65+rand()*1100,95+rand()*830]);
+      if(underFloor(x,z))continue;
+      const idx=pixelAt(x,z);
       if(pixels[idx]>=pixels[idx+1]-4)continue;
-      if(Math.hypot((x-894)/76,(z-301)/55)<1)continue;
+      if(Math.hypot((x-pondX)/153,(z-pondZ)/105)<1)continue;
       const tone=new T.Color(rand()>.55?'#b3bf47':'#739642');
       for(let j=0;j<3;j++){
         const a=rand()*6.28,dx=Math.cos(a),dz=Math.sin(a), h=1.8+rand()*4;
@@ -428,9 +621,11 @@ window.ParkScene = (() => {
       const [x,z]=border[i], [u,v]=border[(i+1)%border.length];
       const len=Math.hypot(u-x,v-z),count=Math.ceil(len/52);
       if(i===4){
-        for(const [a,b] of [[164,857],[1017,1068]]){
-          for(let k=a;k<b;k+=46)mesh('cube',timber,k,13,950-(k-164)*20/904,4,26,4);
-          for(const y of [9,21])mesh('cube',cedar,(a+b)/2,y,950-((a+b)/2-164)*20/904,b-a,4,3).rotation.y=.022;
+        const openingX=paths[0][0][0];
+        const fenceZ=k=>z+(v-z)*(k-x)/(u-x);
+        for(const [a,b] of [[u,openingX-80],[openingX+80,x]]){
+          for(let k=a;k<b;k+=46)mesh('cube',timber,k,13,fenceZ(k),4,26,4);
+          for(const y of [9,21])mesh('cube',cedar,(a+b)/2,y,fenceZ((a+b)/2),b-a,4,3).rotation.y=.022;
         }
         continue;
       }
@@ -466,7 +661,7 @@ window.ParkScene = (() => {
     renderer.shadowMap.needsUpdate=true;
     sun.castShadow=true;
     sun.shadow.mapSize.set(2048,2048);
-    Object.assign(sun.shadow.camera,{left:-850,right:850,top:850,bottom:-850,near:10,far:2600});
+    Object.assign(sun.shadow.camera,{left:-850*spacing,right:850*spacing,top:850*spacing,bottom:-850*spacing,near:10,far:5200});
     sun.shadow.camera.updateProjectionMatrix();
     sun.shadow.normalBias=.65;
     scene.traverse(obj=>{
@@ -639,7 +834,22 @@ window.ParkScene = (() => {
     for(const values of Object.values(skies)){
       for(let i=0;i<5;i++)values[i]=new T.Color(values[i]);
     }
-    let forecast=skies.Sunny,rain=0,dark=0;
+    let forecast=skies.Sunny,rain=0,dark=0,weatherTime=1,windPhase=0;
+    function changeWeather(mode){
+      const next=skies[mode]||skies.Sunny;
+      if(next===forecast)return;
+      forecast=next;
+      weatherTime=0;
+    }
+    // Incremental smoothstep starts from the visible scene even if another
+    // forecast is chosen mid-fade. Reduced motion still allows gradual lighting.
+    function weatherBlend(dt){
+      if(weatherTime>=1)return 1;
+      const smooth=t=>t*t*(3-2*t);
+      const previous=smooth(weatherTime);
+      weatherTime=Math.min(1,weatherTime+dt/6);
+      return weatherTime===1?1:(smooth(weatherTime)-previous)/(1-previous);
+    }
     const drops=new Float32Array(1850*6);
     for(let i=0;i<drops.length;i+=6){
       drops[i]=rand()*560-280;drops[i+1]=rand()*330;drops[i+2]=rand()*560-280;
@@ -672,7 +882,7 @@ window.ParkScene = (() => {
       scene.add(orb,light);
     }
     function atmosphere(dt,player,overview){
-      const blend=reducedMotion.matches?1:1-Math.exp(-dt*1.7);
+      const blend=weatherBlend(dt);
       const colors=[scene.fog.color,dome.material.uniforms.zenith.value,sun.color,ambient.color,clouds.material.color];
       colors.forEach((color,i)=>color.lerp(forecast[i],blend));
       dome.material.uniforms.horizon.value.copy(scene.fog.color);
@@ -712,7 +922,41 @@ window.ParkScene = (() => {
       resetCamera=true;
     }
 
-    function draw({player,overview,time,nearby,visited,tracked,dt}){
+    function flyPoint(x,y,z){
+      const [a,b]=expand([x,z]);
+      return new T.Vector3(a,y*spacing,b);
+    }
+    const opening=new T.CubicBezierCurve3(
+      flyPoint(220,600,800),flyPoint(355,433,1010),
+      flyPoint(780,280,960),flyPoint(620,143,830)
+    );
+    const aerialTarget=new T.Vector3(630,72,492);
+    const checkpoint=new T.Mesh(new T.TorusGeometry(65,4,8,44),new T.MeshBasicMaterial({color:'#ffcc45'}));
+    checkpoint.rotation.x=Math.PI/2;scene.add(checkpoint);
+    const chevrons=new T.InstancedMesh(shapes.cube,new T.MeshBasicMaterial({color:'#ffaf18'}),220);
+    chevrons.frustumCulled=false;
+    scene.add(chevrons);
+    let lastRoute;
+    function draw({player,overview,time,nearby,visited,tracked,dt,shot,route}){
+      checkpoint.visible=!shot&&tracked.title.startsWith('Checkpoint ');
+      if(checkpoint.visible)checkpoint.position.set(tracked.x,3,tracked.y);
+      chevrons.visible=!!route && !shot && nearby!==tracked;
+      if(route && route!==lastRoute){
+        lastRoute=route;
+        let count=0;
+        for(let i=1;i<route.length && count<220;i++){
+          const [x,z]=route[i-1],[u,v]=route[i];
+          const a=Math.atan2(u-x,v-z);
+          for(const side of [-1,1]){
+            instance.position.set(x+side*4*Math.cos(a),1.1,z-side*4*Math.sin(a));
+            instance.rotation.set(0,a+side*.61,0);
+            instance.scale.set(11,.45,3.4);
+            instance.updateMatrix();chevrons.setMatrixAt(count++,instance.matrix);
+          }
+        }
+        chevrons.count=count;
+        chevrons.instanceMatrix.needsUpdate=true;
+      }
       avatar.position.set(player.x,player.height,player.y);
       avatar.rotation.y=-player.heading;
       animate(player,dt,time);
@@ -726,47 +970,77 @@ window.ParkScene = (() => {
       const distance=(width<600?176:185)+zoom+(player.ride?32:0);
       const fov=overview?62:(width<600?62:54)+(reducedMotion.matches?0:sprint*5);
       camera.fov+= (fov-camera.fov)*(resetCamera?1:1-Math.exp(-dt*7));
-      camera.far=overview?Math.max(4000,2700/camera.aspect):2800;
+      camera.far=overview?Math.max(4900,3900/camera.aspect):2800;
       camera.updateProjectionMatrix();
       target.set(player.x+dx*47,49+player.height*.5,player.y+dz*47);
       if(overview){
-        desired.set(615,Math.max(1030,1100/camera.aspect),710);
+        desired.set(615,spacing*Math.max(1030,1100/camera.aspect),710);
         target.set(615,0,505);
       } else {
         let offset=distance;
         const shoulder=width<600?9:22;
         desired.set(player.x-dx*offset-dz*shoulder,86+pointerPitch+player.height*.68,player.y-dz*offset+dx*shoulder);
       }
-      if(resetCamera || reducedMotion.matches) camera.position.copy(desired);
+      const showcase=shot?.mode==='tour';
+      avatar.visible=cast.visible=playerShadow.visible=!showcase;
+      if(showcase){
+        const {x,y:z}=shot.stop;
+        const p=reducedMotion.matches?.5:shot.p;
+        const angle=(shot.stop.rotation||0)+(p-.5)*.86*(shot.index%2?-1:1);
+        const radius=width<540?238:211;
+        desired.set(x+radius*Math.sin(angle),122-26*p,z+radius*Math.cos(angle));
+        target.set(x,31,z);
+      }else if(shot){
+        // Finish on the live follow camera, including its current zoom and pitch.
+        const blend=T.MathUtils.smoothstep(shot.p,.35,1);
+        desired.lerp(opening.getPoint(shot.p),1-blend);
+        target.lerp(aerialTarget,1-T.MathUtils.smoothstep(shot.p,.1,.98));
+      }
+      if(shot || resetCamera || reducedMotion.matches) camera.position.copy(desired);
       else camera.position.lerp(desired,1-Math.exp(-dt*9));
       resetCamera=false;
       camera.lookAt(target);
-      scene.fog.near=overview?4000:515; scene.fog.far=overview?5000:1850;
+      scene.fog.near=overview?camera.far:515; scene.fog.far=overview?camera.far+1000:1850;
       clouds.visible=!overview;
       dome.visible=!overview;
       dome.position.copy(camera.position);
-      const cameraX=camera.position.x-player.x;
-      const cameraZ=camera.position.z-player.y;
+      const focusX=showcase?shot.stop.x:player.x;
+      const focusZ=showcase?shot.stop.y:player.y;
+      const cameraX=camera.position.x-focusX;
+      const cameraZ=camera.position.z-focusZ;
       const cameraLength=cameraX*cameraX+cameraZ*cameraZ;
       const gate=stops[0];
-      const depth=(gate.x-player.x)*cameraX+(gate.y-player.y)*cameraZ;
-      arch.visible=overview || depth<0 || depth>cameraLength*1.05 || Math.abs((gate.x-player.x)*cameraZ-(gate.y-player.y)*cameraX)>95*Math.sqrt(cameraLength);
+      const depth=(gate.x-focusX)*cameraX+(gate.y-focusZ)*cameraZ;
+      const high=overview||camera.position.y>220;
+      let indoors=false;
+      for(const update of hallViews)if(update(player,camera.position,high,dt,reducedMotion.matches))indoors=true;
+      arch.visible=high || depth<0 || depth>cameraLength*1.05 || Math.abs((gate.x-focusX)*cameraZ-(gate.y-focusZ)*cameraX)>95*Math.sqrt(cameraLength);
+      for(const {group,zone} of gates){
+        const x=zone.x-focusX,z=zone.y-focusZ;
+        const t=(x*cameraX+z*cameraZ)/Math.max(1,cameraLength);
+        group.visible=high || t<0 || t>1.15 || Math.hypot(x-t*cameraX,z-t*cameraZ)>111;
+      }
       for(const {group,stop} of buildings){
-        const t=((stop.x-player.x)*cameraX+(stop.y-player.y)*cameraZ)/Math.max(1,cameraLength);
-        group.visible=overview || t<=0 || Math.abs(stop.x-player.x-cameraX*Math.min(t,1))>55 || Math.abs(stop.y-player.y-cameraZ*Math.min(t,1))>49;
+        const t=((stop.x-focusX)*cameraX+(stop.y-focusZ)*cameraZ)/Math.max(1,cameraLength);
+        group.visible=high || t<=0 || Math.abs(stop.x-focusX-cameraX*Math.min(t,1))>55 || Math.abs(stop.y-focusZ-cameraZ*Math.min(t,1))>49;
       }
       for(const {x,z,size,canopy} of treeCanopies){
-        const treeX=x-player.x;
-        const treeZ=z-player.y;
+        const treeX=x-focusX;
+        const treeZ=z-focusZ;
         const t=(treeX*cameraX+treeZ*cameraZ)/Math.max(1,cameraLength);
         const inSight=t>.03 && t<.98 && Math.hypot(treeX-t*cameraX,treeZ-t*cameraZ)<33*size;
-        canopy.visible=overview || !inSight;
+        canopy.visible=high || !inSight;
+        const far=quality==='Eco'?520:quality==='Auto'?1080:Infinity;
+        canopy.children[0].geometry=treeX*treeX+treeZ*treeZ>far*far?lowLeaves:shapes.foliage;
       }
       for(const {stop,labelSprite,ring} of markers){
+        if(shot||indoors&&!overview){labelSprite.visible=ring.visible=false;continue;}
         const distanceToStop=Math.hypot(stop.x-player.x,stop.y-player.y);
-        const labelScale=overview?Math.min(2.05,Math.max(1.25,1400/width*.7)):Math.min(1,camera.position.distanceTo(labelSprite.position)/395);
+        const labelScale=overview?Math.min(width*.248,137)*2*Math.tan(camera.fov*Math.PI/360)*camera.position.distanceTo(labelSprite.position)/(120*height):Math.min(1,camera.position.distanceTo(labelSprite.position)/395);
         labelSprite.scale.set(120*labelScale,24*labelScale,1);
-        labelSprite.visible=overview || (stop.id!=='welcome' && (distanceToStop<235 || tracked===stop));
+        if(stop.entrance)labelSprite.position.set(620+Math.sin(stop.angle)*(overview?842:460),180,510-Math.cos(stop.angle)*(overview?842:460));
+        labelSprite.visible=overview ? stop.entrance || stop.id==='fountain' : stop.entrance ? tracked===stop && distanceToStop>360 : (stop.id!=='welcome' && stop.id!=='fountain' && (distanceToStop<235 || tracked===stop));
+        if((stop.desks||stop.studio)&&distanceToStop<320&&!overview)labelSprite.visible=false;
         labelSprite.material.opacity=overview || nearby===stop || tracked===stop?1:visited.has(stop.id)?.69:.85;
         ring.visible=stop.id!=='welcome' && (nearby===stop || tracked===stop);
         ring.material.color.set(tracked===stop?'#f5df83':stop.color);
@@ -776,7 +1050,15 @@ window.ParkScene = (() => {
       }
       const clock=reducedMotion.matches?0:time*.001;
       atmosphere(dt,player,overview);
-      wind.value=clock*(2+rain*2);
+      if(indoors)shower.visible=false;
+      if(shot){
+        if(showcase)shower.position.set(focusX,0,focusZ);
+        const extra=Math.max(0,camera.position.y-140);
+        scene.fog.near+=extra;
+        scene.fog.far+=extra*2;
+      }
+      if(!reducedMotion.matches)windPhase+=dt*(2+rain*2);
+      wind.value=windPhase;
       fountains.forEach(({drop,a})=>{
         const t=(clock*1.3+a)%1,r=2+t*30;
         drop.position.set(Math.cos(a)*r,48+55*t-89*t*t,Math.sin(a)*r);
@@ -788,7 +1070,7 @@ window.ParkScene = (() => {
         wings[0].rotation.z=.43*Math.sin(clock*6+i);
         wings[1].rotation.z=-wings[0].rotation.z;
       });
-      if(!overview && dt>0){
+      if(quality==='Auto'&&!overview && dt>0){
         frameAverage+=.05*(dt*1000-frameAverage);
         if(++frames===100){
           const ratio=renderer.getPixelRatio();
@@ -815,7 +1097,13 @@ window.ParkScene = (() => {
 
     return {
       resize,draw,pick,is3D:true,
-      weather(mode){forecast=skies[mode]||skies.Sunny;},
+      get quality(){return quality},
+      cycleQuality(){
+        quality=quality==='Auto'?'Eco':quality==='Eco'?'High':'Auto';
+        renderer.setPixelRatio(pixelLimit());frames=0;
+        try{localStorage.setItem('park-quality',quality)}catch{}
+      },
+      weather:changeWeather,
       zoom(delta){zoom=T.MathUtils.clamp(zoom+delta*.16,-38,100);},
       tilt(delta){ pointerPitch=T.MathUtils.clamp(pointerPitch+delta*.58,-31,91); },
       reset(){ resetCamera=true; }

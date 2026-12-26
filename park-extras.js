@@ -92,7 +92,7 @@ window.ParkGuide=(()=>{
       log.append(make('div',q,'ask-question'),reply);
       if(id){
         earn('interview');
-        const destination=project?id:({award:'repair',challenge:'fit',hire:'gyani',education:'welcome'})[id]||id;
+        const destination=project?id:({award:'repair',challenge:'fit',hire:'gyani',education:'education'})[id]||id;
         if(id==='projects')reply.append(button('Choose a mission',missions.list));
         else if(id==='contact')r.welcome.links.forEach(item=>reply.append(link(item,'button secondary')));
         else if(r[destination]){
@@ -119,11 +119,14 @@ window.createParkExtras=function(deps){
   const earned={
     interview:['First interview','Ask Ashar a question about his work.'],
     social:['Local connection','Talk to a park visitor.'],
+    cart:['Park driver','Drive the electric cart.'],
+    lap:['Circuit rider','Complete the outer loop time trial.'],
+    angler:['Pond keeper','Land three catches at the pond.'],
     bike:['Two wheels','Ride the bicycle.'],
     board:['Street style','Ride the skateboard.'],
     rain:['Rain walker','Move through the park in the rain.'],
     arcade:['Lights on','Solve the circuit at Arcade Corner.'],
-    explorer:['Trailblazer','Visit all 12 park stops.'],
+    explorer:['Trailblazer','Visit every park stop.'],
     champion:['Park Champion','Finish all five project missions.']
   };
   const projects=['gyani','fit','gesture','repair','career'];
@@ -148,12 +151,12 @@ window.createParkExtras=function(deps){
     clearTimeout(toastTimer);toastTimer=setTimeout(()=>{toast.hidden=true;},2500);
   }
   function sync(silent=false){
-    if(visited.size===12)earn('explorer',silent);
+    if(visited.size===ParkWorld.stops.length)earn('explorer',silent);
     if(projects.every(k=>missions.done(k)))earn('champion',silent);
   }
   function list(){
     sync(true);
-    showDialog('Park achievements',unlocked.size+' / 8 earned');
+    showDialog('Park achievements',unlocked.size+' / '+Object.keys(earned).length+' earned');
     const grid=make('div','','badge-grid');
     for(const [k,[title,desc]] of Object.entries(earned)){
       const done=unlocked.has(k);
@@ -197,3 +200,4 @@ window.createParkExtras=function(deps){
   sync(true);refresh();apply();
   return {open,earn,list,tick,choose,sync};
 };
+

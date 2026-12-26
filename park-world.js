@@ -1,44 +1,87 @@
 window.ParkWorld = (() => {
-  const stops = [
-    { id:'welcome', title:'Welcome Gate', x:854, y:764, color:'#eacb84', symbol:'↗' },
-    { id:'gyani', title:'Coaching Pavilion', x:475, y:286, color:'#dfae77', symbol:'G' },
-    { id:'fit', title:'Outdoor Gym', x:790, y:190, color:'#b9d586', symbol:'F' },
-    { id:'gesture', title:'Drawing Deck', x:1000, y:365, color:'#c4aed9', symbol:'✦' },
-    { id:'repair', title:'Repair Shed', x:1020, y:635, color:'#e78f70', symbol:'R' },
-    { id:'career', title:'Career Kiosk', x:280, y:635, color:'#8cc8c3', symbol:'C' },
-    { id:'skills', title:'Skills Workshop', x:290, y:420, color:'#a6bcd9', symbol:'⌘' },
-    { id:'experience', title:'Experience Trail', x:240, y:235, color:'#e6c37e', symbol:'E' },
-    { id:'arcade', title:'Arcade Corner', x:578, y:785, color:'#e49ba8', symbol:'+' },
-    { id:'pond', title:'The Pond', x:894, y:301, color:'#8bc6bd', symbol:'~', prop:true },
-    { id:'fountain', title:'Compass Fountain', x:659, y:508, color:'#abd2bd', symbol:'✧', prop:true },
-    { id:'bench', title:'Picnic Bench', x:688, y:741, color:'#d3b887', symbol:'○', prop:true }
-  ];
 
-  const land = [[114,125],[1027,75],[1140,153],[1170,805],[1068,930],[164,950],[65,835],[63,237]];
-  // Round corners in world coordinates so the map and tree placement follow the paving.
-  function smooth(points) {
-    const result = [points[0]];
-    points.slice(1).forEach(([x,y],i)=>{
-      const [a,b]=points[i];
-      result.push([.75*a+.25*x,.75*b+.25*y],[.25*a+.75*x,.25*b+.75*y]);
-    });
-    return [...result,points.at(-1)];
+  // Distances are world units. Each avenue runs from the plaza through a gate to the loop.
+  const spacing=2.6;
+  const expand=([x,z])=>[620+(x-620)*spacing,510+(z-510)*spacing];
+  const fountain=[620,510];
+  const polar=(a,r,offset=0)=>[620+r*Math.sin(a)+offset*Math.cos(a),510-r*Math.cos(a)+offset*Math.sin(a)];
+  const land=[[114,125],[1027,75],[1140,153],[1170,805],[1068,930],[164,950],[65,835],[63,237]].map(expand);
+  const zones=[
+    ['awards','Achievement Hills','#ffd16b','awards'],
+    ['work','Experience District','#87d4ff','experience'],
+    ['city','Project City','#ff9474','gyani','fit','gesture','repair','career'],
+    ['contact','Contact Point','#ffb6ce','contact'],
+    ['garden','Personal Garden','#bce683','bench','pond'],
+    ['play','Fun Zone','#ed9aff','arcade'],
+    ['lab','Skills Valley','#68e6df','skills'],
+    ['campus','Education Campus','#fec18d','education']
+  ].map(([key,title,color,...ids],i)=>{
+    const angle=i*Math.PI/4;
+    const [x,y]=polar(angle,460);
+    return {key,title,color,ids,angle,x,y,entrance:true};
+  });
+  const stops=[];
+  function place(id,title,[x,y],color,symbol,prop=false){
+    stops.push({id,title,x,y,color,symbol,prop});
   }
-  const paths = [
-    [[934,918],[905,862],[854,764],[778,707],[706,643],[625,593],[568,525],[510,410],[475,330]],
-    [[242,270],[291,482],[330,574],[490,588],[625,593],[815,572],[973,611]],
-    [[625,593],[724,474],[774,337],[790,240]],
-    [[774,337],[874,381],[952,389]],
-    [[625,593],[595,669],[578,735]],
-    [[330,574],[310,619],[309,660]],
-    [[815,572],[913,540],[1003,527],[1085,545],[1061,590]],
-    [[778,707],[734,771],[665,792],[625,788]],
-    [[568,525],[529,466],[437,458],[350,476]]
-  ].map(path=>smooth(smooth(path)));
-  const pond = smooth(smooth([[838,274],[883,254],[937,271],[962,311],[929,348],[864,349],[827,314],[838,274]]));
-  const lamps=[[918,779],[775,652],[527,541],[621,642],[732,566],[413,527],[350,397],[713,359],[824,428],[945,679],[201,373],[522,715]];
-  const fountain = [659,508];
-  const start = { x:905, y:862 };
+  place('welcome','Welcome Gate',polar(Math.PI,225),'#eacb84','↗');
+  place('fountain','Central Plaza',fountain,'#abd2bd','✧',true);
+  const paths=[[[620,1610],[620,1510],[555,1460],[555,1370],[620,1310],[620,710]]];
+  const lamps=[];
+  const ring=(r,n)=>Array.from({length:n+1},(_,i)=>polar(i*2*Math.PI/n,r));
+  paths.push(ring(735,64),ring(180,48));
+  const names={awards:'Hall of Fame',experience:'Experience Studio',contact:'Contact Café',bench:'Picnic Bench',arcade:'Arcade Corner',skills:'Skills Workshop',education:'University Hall'};
+  for(const zone of zones){
+    const {angle:a,ids,color}=zone;
+    const radial=(r,d)=>polar(a,r,d);
+    paths.push([radial(82),radial(735),radial(900)]);
+    lamps.push(radial(260,58),radial(600,-56),radial(810,55));
+    if(zone.key==='city')continue;
+    place(ids[0],names[ids[0]],radial(900),color,names[ids[0]][0],ids[0]==='bench');
+  }
+  const city=[['gyani','Coaching Pavilion',1190,0],['fit','Outdoor Gym',930,-245],['gesture','Drawing Deck',1190,-245],['repair','Repair Shed',1190,245],['career','Career Kiosk',930,245]];
+  for(const [id,title,r,d] of city)place(id,title,polar(Math.PI/2,r,d),zones[2].color,title[0]);
+  paths.push([[1520,510],[1810,510]],[[1680,265],[1680,755]]);
+  for(const z of [265,755])paths.push([[1550,z],[1810,z]]);
+  const pondCenter=[877,1420];
+  const pond=Array.from({length:40},(_,i)=>{
+    const a=i*Math.PI/20;
+    return [877+Math.cos(a)*(150+12*Math.sin(3*a)),1420+Math.sin(a)*102];
+  });
+  place('pond','The Pond',[730,1420],'#8bc6bd','~',true);
+  paths.push([[620,1330],[713,1380]]);
+  // Intermediate points also drive surface audio and walking NPCs.
+  for(const path of paths){
+    const points=[path[0]];
+    for(const [x,y] of path.slice(1)){
+      const [a,b]=points.at(-1),n=Math.ceil(Math.hypot(x-a,y-b)/32);
+      for(let j=1;j<=n;j++)points.push([a+(x-a)*j/n,b+(y-b)*j/n]);
+    }
+    path.splice(0,path.length,...points);
+  }
+  for(const stop of stops){
+    const zone=zones.find(z=>z.ids.includes(stop.id));
+    stop.rotation=stop.prop||!zone?0:['career','fit'].includes(stop.id)?Math.PI/2:-zone.angle;
+  }
+  for(const [id] of city){
+    const stop=stops.find(s=>s.id===id);
+    const c=Math.cos(stop.rotation),s=Math.sin(stop.rotation);
+    stop.studio=true;
+    stop.local=(x,y)=>[(x-stop.x)*c-(y-stop.y)*s,(x-stop.x)*s+(y-stop.y)*c];
+    stop.world=(u,v)=>[stop.x+u*c+v*s,stop.y-u*s+v*c];
+    stop.clear=(x,y)=>{
+      const [u,v]=stop.local(x,y);
+      return Math.abs(u)>101||v>15||v< -130||Math.abs(u)<69&&v> -75&&(v< -12||Math.abs(u)<35);
+    };
+  }
+  stops.forEach(ParkHalls.configure);
+  const halls=stops.filter(s=>s.desks);
+  const gate=stops[0],bench=stops.find(s=>s.id==='bench');
+  const start={x:620,y:gate.y+104};
+  const posts=[...zones,gate].flatMap(({x,y,angle=0})=>[-1,1].map(side=>{
+    const d=side*(y===gate.y?64:80);
+    return [x+d*Math.cos(angle),y+d*Math.sin(angle)];
+  }));
 
   function inPolygon(x, y, points) {
     let inside = false;
@@ -53,8 +96,9 @@ window.ParkWorld = (() => {
   function canWalk(x, y, height = 0) {
     return inPolygon(x, y, land) && !inPolygon(x, y, pond)
       && Math.hypot(x - fountain[0], y - fountain[1]) > 37
-      && stops.every(stop => stop.id === 'pond' || (stop.id==='welcome' ? [-64,64].every(d=>Math.hypot(x-stop.x-d*Math.cos(.48),y-stop.y+d*Math.sin(.48))>20) : (stop.id === 'bench' && height > 26)
-        || Math.hypot(x - stop.x, y - stop.y) > (stop.id === 'bench' ? 27 : 54)))
+      && posts.every(([a,b])=>Math.hypot(x-a,y-b)>20)
+      && stops.every(stop => stop.clear?stop.clear(x,y):['pond','welcome'].includes(stop.id) || (stop.id==='bench' && height>26)
+        || Math.hypot(x-stop.x,y-stop.y)>(stop.id==='bench'?27:54))
       && lamps.every(([a,b])=>Math.hypot(x-a,y-b)>12)
       && trees.every(tree => Math.hypot(x - tree.x, y - tree.y) > 15);
   }
@@ -78,22 +122,57 @@ window.ParkWorld = (() => {
   }
   const trees = [];
   const speckles = [];
-  for (let i = 0; i < 220; i++) {
-    const x = 90 + random() * 1040;
-    const y = 110 + random() * 790;
+  for (let i = 0; i < 600; i++) {
+    const [x,y]=expand([90+random()*1040,110+random()*790]);
+    if(Math.hypot(x-620,y-510)<305 || zones.some(z=>Math.hypot(x-z.x,y-z.y)<143))continue;
     if (!inPolygon(x, y, land) || inPolygon(x, y, pond)) continue;
     if (paths.some(path => path.slice(1).some((point, j) => groundDistance(x, y, path[j], point) < 55))) continue;
     if (Math.hypot(x - fountain[0], y - fountain[1]) < 92) continue;
+    if(stops.some(s=>s.studio&&Math.hypot(s.x-x,s.y-y)<175))continue;
+    if(halls.some(h=>{const [u,v]=h.local(x,y);return Math.abs(u)<275&&v<178&&v> -350}))continue;
     if (stops.some(stop => Math.hypot(x - stop.x, y - stop.y) < 107)) continue;
     if(lamps.some(([a,b])=>Math.hypot(x-a,y-b)<34))continue;
-    if (trees.some(tree => Math.hypot(x - tree.x, y - tree.y) < 60)) continue;
+    if (trees.some(tree => Math.hypot(x - tree.x, y - tree.y) < 111)) continue;
     trees.push({ x, y, size:.65 + random() * .55, color:greens[Math.floor(random() * greens.length)], pine:random() > .63 });
   }
-  for(const tree of trees)if(tree.x>980 && tree.x<1000 && tree.y>850)tree.x+=60;
-  for (let i = 0; i < 540; i++) {
-    const x = 70 + random() * 1080;
-    const y = 90 + random() * 860;
-    if (inPolygon(x, y, land) && !inPolygon(x, y, pond)) speckles.push({ x, y, size:1 + random() * 2, bright:random() > .7 });
+  for(let i=0;i<540;i++){
+    const [x,y]=expand([70+random()*1080,90+random()*860]);
+    if(inPolygon(x,y,land)&&!inPolygon(x,y,pond))speckles.push({x,y,size:1+random()*2,bright:random()>.7});
+  }
+
+  // Sample the paved network once. Only short, unobstructed links join intersections.
+  const nodes=[];
+  for(const trail of paths)for(const [x,y] of trail){
+    if(!canWalk(x,y)||nodes.some(n=>Math.hypot(n.x-x,n.y-y)<5))continue;
+    const node={x,y,edges:[]};
+    for(const other of nodes){
+      const d=Math.hypot(x-other.x,y-other.y);
+      if(d>49||!canWalk((x+other.x)/2,(y+other.y)/2))continue;
+      node.edges.push([other,d]);other.edges.push([node,d]);
+    }
+    nodes.push(node);
+  }
+  function route(from,to){
+    const nearest=p=>nodes.reduce((best,n)=>Math.hypot(n.x-p.x,n.y-p.y)<Math.hypot(best.x-p.x,best.y-p.y)?n:best);
+    const startNode=nearest(from);
+    const a=Math.atan2(from.x-620,510-from.y);
+    const goal=nearest(to.id==='fountain'?{x:620+Math.sin(a)*90,y:510-Math.cos(a)*90}:to);
+    const queue=new Set([startNode]),cost=new Map([[startNode,0]]),parent=new Map();
+    while(queue.size){
+      let current;
+      for(const n of queue)if(!current||cost.get(n)<cost.get(current))current=n;
+      if(current===goal)break;
+      queue.delete(current);
+      for(const [next,d] of current.edges){
+        const total=cost.get(current)+d;
+        if(total>=(cost.get(next)??Infinity))continue;
+        cost.set(next,total);parent.set(next,current);queue.add(next);
+      }
+    }
+    const points=[[to.x,to.y]];
+    if(Math.hypot(to.x-from.x,to.y-from.y)<120)return points;
+    if(cost.has(goal))for(let n=goal;n;n=parent.get(n))points.push([n.x,n.y]);
+    return points.reverse();
   }
 
   function create(canvas, reducedMotion) {
@@ -183,15 +262,14 @@ window.ParkWorld = (() => {
         line(points, '#decba2', 25);
       }
       floor(pond, '#779788', 0, '#a7ad83');
-      const waterX = 893;
-      const waterY = 301;
+      const [waterX,waterY]=pondCenter;
       floor(pond.map(([x, y]) => [waterX + (x - waterX) * .88, waterY + (y - waterY) * .88]), '#528a82', 1);
       for (const [x, y, w] of [[302,277,21],[320,286,15],[354,285,19],[365,306,13]]) {
-        const [px, py] = project(x + 558, y);
+        const [px, py] = project(waterX+x-335,waterY+y-300);
         line([[px, py], [px + w, py]], '#bae0b472', 1.7);
       }
       for (const [x, y] of [[853,292],[930,315],[890,276]]) {
-        const [px, py] = project(x, y, 2);
+        const [px, py] = project(waterX+x-890,waterY+y-300, 2);
         ellipse(px, py, 7, 3, '#709c62');
         ellipse(px + 1, py - 3, 2.5, 2, '#f8aba0');
       }
@@ -283,13 +361,13 @@ window.ParkWorld = (() => {
 
     function draw({ player, overview, time, visited, nearby, destination, dt }) {
       if (!width || !height) return;
-      const fit = Math.min(width / 1700, height / 935);
+      const fit = Math.min(width / 1700, height / 935)/spacing;
       const compact = width < 610;
       const [px, py] = project(player.x, player.y);
       const next = {
-        x:overview ? 87 : compact ? px : 87 + (px - 87) * .22,
-        y:overview ? 433 : compact ? py - 45 : 433 + (py - 433) * .22,
-        scale:overview ? fit : compact ? Math.max(.47, fit * 1.33) : fit * 1.07
+        x:overview ? 87 : px,
+        y:overview ? 433 : py - 45,
+        scale:overview ? fit : compact ? Math.max(.47, fit * 1.33) : Math.max(.76,fit * 1.07)
       };
       if (!camera || reducedMotion.matches) camera = next;
       else {
@@ -322,14 +400,23 @@ window.ParkWorld = (() => {
       ctx.translate(originX, originY);
       ctx.scale(scale, scale);
       ground();
+      for(const room of stops.filter(s=>s.studio))floor([[-90,0],[90,0],[90,-115],[-90,-115]].map(p=>room.world(...p)),room.color);
+      for(const hall of halls){
+        floor([[-200,0],[200,0],[200,-275],[-200,-275]].map(p=>hall.world(...p)),hall.color);
+        for(const d of hall.desks){
+          const [x,y]=hall.world(d.u,-208);
+          block(x-20,y-20,40,40,36,['#24323c','#43515a','#202822']);
+        }
+      }
+      for(const [x,y] of posts)block(x-6,y-6,12,12,80, ['#eacb84','#8f714b','#735a39']);
       if (destination) {
         const [x, y] = project(destination.x, destination.y);
         ellipse(x, y, 10, 5, '#f1f8be');
       }
       const props = [
         ...trees.map(item => ({ depth:item.x + item.y, draw:() => tree(item) })),
-        ...stops.filter(item => !item.prop).map(item => ({ depth:item.x + item.y, draw:() => station(item, visited.has(item.id), nearby?.id === item.id) })),
-        { depth:1429, draw:() => block(661, 731, 54, 15, 12, ['#d3b887','#8f714b','#735a39']) },
+        ...stops.filter(item => !item.prop&&!item.desks&&!item.studio).map(item => ({ depth:item.x + item.y, draw:() => station(item, visited.has(item.id), nearby?.id === item.id) })),
+        { depth:bench.x+bench.y, draw:() => block(bench.x-27, bench.y-10, 54, 15, 12, ['#d3b887','#8f714b','#735a39']) },
         { depth:fountain[0] + fountain[1], draw:() => {
           const [x, y] = project(...fountain);
           ellipse(x, y + 6, 39, 21, '#405745');
@@ -343,12 +430,12 @@ window.ParkWorld = (() => {
       ];
       props.sort((a, b) => a.depth - b.depth).forEach(prop => prop.draw());
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-      for (const stop of stops) {
+      for (const stop of overview?zones:[...zones,...stops]) {
         const [x, y] = project(stop.x, stop.y, 102);
         const screenX = originX + x * scale;
         const screenY = originY + y * scale;
         if (screenX < 12 || screenX > width - 12 || screenY < 8 || screenY > height - 10) continue;
-        if (compact && overview && stop !== nearby) continue;
+        if (!overview && Math.hypot(stop.x-player.x,stop.y-player.y)>450)continue;
         ctx.font = '600 11px system-ui';
         const w = ctx.measureText(stop.title).width + 14;
         ctx.fillStyle = stop === nearby ? '#eff5b9' : '#1a2b22f2';
@@ -371,5 +458,5 @@ window.ParkWorld = (() => {
     return { resize, draw, pick, is3D:false };
   }
 
-  return { stops, start, canWalk, create, geometry:{ lamps, land, paths, pond, fountain, trees, speckles } };
+  return { stops, start, route, canWalk, create, geometry:{ halls, zones, pondCenter, spacing, expand, gate, bench, lamps, land, paths, pond, fountain, trees, speckles } };
 })();
